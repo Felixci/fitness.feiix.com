@@ -1,0 +1,40 @@
+:root {
+  --bg: #0d0d10;
+  --bg-soft: #16161c;
+  --card: #1b1b23;
+  --card-border: #2a2a35;
+  --text: #f2f2f5;
+  --muted: #8b8b99;
+  --pink: #ef7aa8;
+  --teal: #57d6b0;
+  --purple: #a07cf5;
+  --danger: #ff6b6b;
+  --radius: 16px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(1200px 600px at 50% -120px, #1a1a24 0%, var(--bg) 60%);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+}
+
+input {
+  font-family: inherit;
+}

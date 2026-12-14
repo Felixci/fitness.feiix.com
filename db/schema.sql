@@ -1,0 +1,89 @@
+-- fitness.feiix.com 数据库结构（MySQL 5.7+）
+-- 在 fitness_feiix_com 库中执行
+
+SET NAMES utf8mb4;
+
+CREATE TABLE IF NOT EXISTS users (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  username      VARCHAR(32)  NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_users_username (username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS profiles (
+  user_id       INT UNSIGNED NOT NULL,
+  gender        ENUM('male','female','other') NOT NULL DEFAULT 'other',
+  height_cm     DECIMAL(5,1) NULL,
+  weight_kg     DECIMAL(5,1) NULL,
+  birth_year    SMALLINT UNSIGNED NULL,
+  workout_start TIME     NOT NULL DEFAULT '18:00:00',
+  workout_end   TIME     NOT NULL DEFAULT '22:00:00',
+  activity_level ENUM('sedentary','light','moderate','high','extreme') NOT NULL DEFAULT 'sedentary',
+  strict_mode   TINYINT(1) NOT NULL DEFAULT 0,
+  updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_profiles_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS attributes (
+  user_id    INT UNSIGNED NOT NULL,
+  type       ENUM('strength','cardio','focus') NOT NULL,
+  level      TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  xp         INT UNSIGNED NOT NULL DEFAULT 0,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, type),
+  CONSTRAINT fk_attributes_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS workouts (
+  id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id      INT UNSIGNED NOT NULL,
+  type         ENUM('strength','cardio','focus') NOT NULL,
+  exercise     VARCHAR(64) NOT NULL,
+  minutes      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  kcal         SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  in_window    TINYINT(1) NOT NULL DEFAULT 0,
+  performed_at DATETIME NOT NULL,
+  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_workouts_user_time (user_id, performed_at),
+  CONSTRAINT fk_workouts_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS meals (
+  id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id    INT UNSIGNED NOT NULL,
+  name       VARCHAR(64) NOT NULL,
+  kcal       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  protein_g  DECIMAL(5,1) NOT NULL DEFAULT 0,
+  eaten_at   DATETIME NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_meals_user_time (user_id, eaten_at),
+  CONSTRAINT fk_meals_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS body_metrics (
+  id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id      INT UNSIGNED NOT NULL,
+  weight_kg    DECIMAL(5,1) NOT NULL,
+  body_fat_pct DECIMAL(4,1) NULL,
+  measured_at  DATE NOT NULL,
+  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_metrics_user_date (user_id, measured_at),
+  CONSTRAINT fk_metrics_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS daily_summary (
+  user_id      INT UNSIGNED NOT NULL,
+  date         DATE NOT NULL,
+  intake_kcal  SMALLINT NOT NULL DEFAULT 0,
+  burn_kcal    SMALLINT NOT NULL DEFAULT 0,
+  balance_kcal SMALLINT NOT NULL DEFAULT 0,
+  checked_in   TINYINT(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, date),
+  CONSTRAINT fk_daily_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
