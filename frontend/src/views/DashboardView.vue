@@ -26,6 +26,22 @@ const stats = computed(() => {
 const metrics = computed(() => data.value?.metrics || null)
 const bodyType = computed(() => data.value?.body_type || null)
 const today = computed(() => data.value?.today || { minutes: 0, kcal: 0, in_window: false })
+const nutrition = computed(() => data.value?.nutrition || null)
+const balanceLabel = computed(
+  () =>
+    ({
+      deficit: '赤字',
+      balanced: '平衡',
+      surplus: '过剩',
+    }[nutrition.value?.balance_status] || '')
+)
+const intakeSourceLabel = computed(
+  () =>
+    ({
+      recorded: '已记录',
+      estimated: '按画像估算',
+    }[nutrition.value?.intake_source] || '')
+)
 
 function fmt(value, suffix = '') {
   return value === null || value === undefined ? '—' : value + suffix
@@ -57,6 +73,7 @@ async function doLogout() {
       </div>
       <div class="actions">
         <router-link class="ghost" :to="{ name: 'train' }">训练</router-link>
+        <router-link class="ghost" :to="{ name: 'diet' }">饮食</router-link>
         <router-link class="ghost" :to="{ name: 'profile' }">资料</router-link>
         <button class="logout" type="button" @click="doLogout">退出</button>
       </div>
@@ -101,7 +118,14 @@ async function doLogout() {
           </div>
           <div class="info-card">
             <p class="info-label">热量平衡</p>
-            <p class="info-value">尚未记录</p>
+            <p v-if="!nutrition || nutrition.intake_source === 'none'" class="info-value">尚未设置饮食画像</p>
+            <template v-else-if="nutrition.balance_kcal !== null">
+              <p class="info-value">
+                {{ balanceLabel }} · 摄入 {{ nutrition.intake_kcal }} / 消耗 {{ metrics?.tdee_kcal }} kcal
+              </p>
+              <p class="info-sub">来源：{{ intakeSourceLabel }}</p>
+            </template>
+            <p v-else class="info-value">—</p>
           </div>
         </section>
       </div>
@@ -150,7 +174,13 @@ async function doLogout() {
             </div>
             <div class="metric">
               <span class="metric-label">摄入</span>
-              <span class="metric-value">—</span>
+              <span class="metric-value">
+                {{
+                  nutrition && nutrition.intake_kcal !== null
+                    ? (nutrition.intake_source === 'estimated' ? '≈ ' : '') + nutrition.intake_kcal + ' kcal'
+                    : '—'
+                }}
+              </span>
             </div>
           </div>
         </section>
@@ -307,6 +337,12 @@ async function doLogout() {
 }
 
 .info-value .sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.info-sub {
+  margin: 4px 0 0;
   font-size: 12px;
   color: var(--muted);
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/metrics.php';
 require __DIR__ . '/lib/gamification.php';
+require __DIR__ . '/lib/diet.php';
 
 require_method('GET');
 
@@ -47,6 +48,34 @@ $stmt = $pdo->prepare(
 $stmt->execute([$uid, $today]);
 $todayRow = $stmt->fetch() ?: ['minutes' => 0, 'kcal' => 0, 'in_window' => 0];
 
+// 今日饮食：有明细用明细，否则用画像基线估算
+$stmt = $pdo->prepare(
+    'SELECT COUNT(*) AS cnt, COALESCE(SUM(kcal), 0) AS kcal, COALESCE(SUM(protein_g), 0) AS protein
+     FROM meals WHERE user_id = ? AND DATE(eaten_at) = ?'
+);
+$stmt->execute([$uid, $today]);
+$mealRow = $stmt->fetch() ?: ['cnt' => 0, 'kcal' => 0, 'protein' => 0];
+$recordedCount = (int)$mealRow['cnt'];
+
+$dietProfile = diet_profile_fetch($pdo, $uid);
+
+if ($recordedCount > 0) {
+    $intakeKcal = (int)$mealRow['kcal'];
+    $intakeProtein = round((float)$mealRow['protein'], 1);
+    $intakeSource = 'recorded';
+} elseif ($dietProfile['configured']) {
+    $intakeKcal = (int)$dietProfile['baseline_kcal'];
+    $intakeProtein = (float)$dietProfile['baseline_protein_g'];
+    $intakeSource = 'estimated';
+} else {
+    $intakeKcal = null;
+    $intakeProtein = null;
+    $intakeSource = 'none';
+}
+
+$tdee = $metrics['tdee_kcal'];
+$balanceKcal = ($intakeKcal !== null && $tdee !== null) ? $intakeKcal - $tdee : null;
+
 json_out([
     'user' => ['id' => $uid, 'username' => $user['username']],
     'metrics' => $metrics,
@@ -61,5 +90,14 @@ json_out([
         'minutes' => (int)$todayRow['minutes'],
         'kcal' => (int)$todayRow['kcal'],
         'in_window' => (bool)$todayRow['in_window'],
+    ],
+    'nutrition' => [
+        'intake_kcal' => $intakeKcal,
+        'intake_source' => $intakeSource,
+        'protein_g' => $intakeProtein,
+        'baseline_kcal' => $dietProfile['configured'] ? (int)$dietProfile['baseline_kcal'] : null,
+        'balance_kcal' => $balanceKcal,
+        'balance_status' => balance_status($balanceKcal === null ? null : (float)$balanceKcal),
+        'recorded_meals_today' => $recordedCount,
     ],
 ]);

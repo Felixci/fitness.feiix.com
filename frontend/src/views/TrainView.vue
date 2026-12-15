@@ -345,9 +345,10 @@ onMounted(async () => {
             </div>
 
             <label v-if="!selectedExercise?.is_bodyweight" class="field full">
-              <span>重量 (kg)</span>
-              <input v-model="form.weight_kg" type="number" min="0.5" max="500" step="0.5" placeholder="如 70" />
+              <span>重量 (kg，总重)</span>
+              <input v-model="form.weight_kg" type="number" min="0.5" max="500" step="0.5" placeholder="总重量，如 70" />
             </label>
+            <p v-if="!selectedExercise?.is_bodyweight" class="note">填总重量：杠铃含杆 + 两侧杠铃片之和；哑铃为双手合计。</p>
             <p v-else class="note">自重动作无需填重量，按体重 × 0.6 计算容量。</p>
           </template>
 
