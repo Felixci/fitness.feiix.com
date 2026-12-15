@@ -214,3 +214,10 @@
 - 连续打卡 streak：标准口径「当天有任意训练即打卡」；今天已打卡从今天往前数，否则从昨天往前数，断档归零；首页头部显示「连续打卡 N 天」。
 - 属性详情页 `/attr/:type`：科普文案、等级与进度、衰减/保护期信息、累计统计（次数/消耗/XP/负重容量或时长）、推荐动作、最近 10 条记录。首页属性卡可点击进入。
 - 严格模式惩罚暂不实现（BACKLOG）。
+
+### 10.10 PWA（阶段 3c）
+- `public/manifest.json`：standalone、主题/背景 #0d0d10、192/512 图标。
+- `public/sw.js`：缓存静态壳（含 index.html、manifest、图标），页面导航网络优先失败回退缓存；静态资源 cache-first；`/api/` 请求不缓存；旧缓存 activate 时清理。
+- `public/icons/`：icon-192.png、icon-512.png、apple-touch-icon.png（180）。
+- `index.html` 增加 manifest、apple-touch-icon、theme-color、apple-mobile-web-app 元信息；`main.js` 在生产环境注册 Service Worker。
+- 建议 Nginx 对 `/sw.js` 返回 `Cache-Control: no-cache`，确保更新及时生效。

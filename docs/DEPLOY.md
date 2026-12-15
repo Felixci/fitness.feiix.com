@@ -54,3 +54,11 @@ location / {
 - 注册一个账号 → 进入仪表盘占位页。
 - 刷新页面仍是登录态（session 生效）。
 - `https://fitness.feiix.com/.env` → 404。
+
+## 9. PWA（可选 Nginx 规则）
+在站点配置文件 `server { }` 内增加，确保 Service Worker 更新及时：
+```nginx
+location = /sw.js {
+    add_header Cache-Control "no-cache";
+}
+```
