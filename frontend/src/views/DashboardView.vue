@@ -26,6 +26,7 @@ const stats = computed(() => {
 const metrics = computed(() => data.value?.metrics || null)
 const bodyType = computed(() => data.value?.body_type || null)
 const today = computed(() => data.value?.today || { count: 0, minutes: 0, kcal: 0, in_window: false })
+const streak = computed(() => data.value?.streak || { current: 0, last_date: null })
 const nutrition = computed(() => data.value?.nutrition || null)
 const balanceLabel = computed(
   () =>
@@ -68,7 +69,9 @@ async function doLogout() {
   <div class="dash">
     <header class="dash-header">
       <div>
-        <p class="hello">{{ data?.status || '待训练' }}</p>
+        <p class="hello">
+          {{ data?.status || '待训练' }}<template v-if="streak.current > 0"> · 连续打卡 {{ streak.current }} 天</template>
+        </p>
         <h1>{{ auth.user?.username || data?.user?.username || '健身者' }}</h1>
       </div>
       <div class="actions">
@@ -88,7 +91,12 @@ async function doLogout() {
         <section class="section">
           <h2 class="section-title">健身</h2>
           <div class="stats">
-            <article v-for="s in stats" :key="s.type" class="stat-card">
+            <router-link
+              v-for="s in stats"
+              :key="s.type"
+              class="stat-card"
+              :to="{ name: 'attr', params: { type: s.type } }"
+            >
               <div class="stat-info">
                 <span class="stat-name" :style="{ color: s.color }">{{ s.name }}</span>
                 <span class="stat-level">等级 {{ s.level }}/4</span>
@@ -102,7 +110,8 @@ async function doLogout() {
               >
                 <div class="ring-inner" :style="{ color: s.color }">{{ s.icon }}</div>
               </div>
-            </article>
+              <span class="stat-arrow">›</span>
+            </router-link>
           </div>
         </section>
 
@@ -286,6 +295,19 @@ async function doLogout() {
   border: 1px solid var(--card-border);
   border-radius: var(--radius);
   padding: 18px 20px;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.stat-card:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.stat-arrow {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 18px;
 }
 
 .stat-info {

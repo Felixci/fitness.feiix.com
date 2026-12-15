@@ -38,6 +38,27 @@ $bodyType = body_type_label($muscleLevel, $metrics['fat_level']);
 $lastAny = last_workout_at($pdo, $uid);
 $status = activity_status($lastAny);
 
+// 连续打卡（标准口径：当天有任意训练即打卡）
+$stmt = $pdo->prepare(
+    'SELECT DISTINCT DATE(performed_at) AS d FROM workouts WHERE user_id = ? ORDER BY d DESC LIMIT 400'
+);
+$stmt->execute([$uid]);
+$workoutDates = array_column($stmt->fetchAll(), 'd');
+$dateSet = array_flip($workoutDates);
+$todayDate = date('Y-m-d');
+$yesterdayDate = date('Y-m-d', strtotime('-1 day'));
+$streakAnchor = isset($dateSet[$todayDate])
+    ? $todayDate
+    : (isset($dateSet[$yesterdayDate]) ? $yesterdayDate : null);
+$streakDays = 0;
+if ($streakAnchor !== null) {
+    $cursor = strtotime($streakAnchor);
+    while (isset($dateSet[date('Y-m-d', $cursor)])) {
+        $streakDays++;
+        $cursor = strtotime('-1 day', $cursor);
+    }
+}
+
 $today = date('Y-m-d');
 $stmt = $pdo->prepare(
     'SELECT COUNT(*) AS count,
@@ -88,6 +109,10 @@ json_out([
         'fat_level' => $metrics['fat_level'],
     ],
     'status' => $status,
+    'streak' => [
+        'current' => $streakDays,
+        'last_date' => $workoutDates[0] ?? null,
+    ],
     'today' => [
         'count' => (int)($todayRow['count'] ?? 0),
         'minutes' => (int)$todayRow['minutes'],
