@@ -33,7 +33,6 @@ function setRange(d) {
 const series = computed(() => data.value?.series || [])
 const labels = computed(() => series.value.map((s) => s.date))
 const weightValues = computed(() => series.value.map((s) => s.weight_kg))
-const balanceValues = computed(() => series.value.map((s) => s.balance_kcal))
 const trainKcalValues = computed(() => series.value.map((s) => s.training_kcal))
 const summary = computed(() => data.value?.summary || {})
 
@@ -104,22 +103,6 @@ onMounted(load)
           </div>
         </div>
         <LineChart :values="weightValues" :labels="labels" color="#ef7aa8" unit="kg" />
-      </section>
-
-      <section class="card">
-        <div class="card-head">
-          <div>
-            <p class="card-title">热量平衡 (kcal/天)</p>
-            <p class="card-sub">高于 0 为过剩，低于 0 为赤字；±200 内为平衡；无明细的日期按饮食画像估算</p>
-          </div>
-        </div>
-        <BarChart
-          :values="balanceValues"
-          :labels="labels"
-          positive-color="#f0b45a"
-          negative-color="#57d6b0"
-          unit=""
-        />
       </section>
 
       <section class="card">
