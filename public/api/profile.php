@@ -83,14 +83,15 @@ if ($method === 'PUT') {
         json_out(['error' => '活动水平参数不合法'], 422);
     }
 
-    $start = (string)($in['workout_start'] ?? '09:00');
-    $end = (string)($in['workout_end'] ?? '09:50');
+    $existing = fetch_profile($pdo, $uid);
+    $existingDays = parse_workout_days(isset($existing['workout_days']) ? (string)$existing['workout_days'] : null);
+    $startDefault = substr((string)($existing['workout_start'] ?? '09:00:00'), 0, 5);
+    $endDefault = substr((string)($existing['workout_end'] ?? '09:50:00'), 0, 5);
+    $start = (string)($in['workout_start'] ?? $startDefault);
+    $end = (string)($in['workout_end'] ?? $endDefault);
     if (!valid_time($start) || !valid_time($end)) {
         json_out(['error' => '训练时段格式应为 HH:MM'], 422);
     }
-
-    $existing = fetch_profile($pdo, $uid);
-    $existingDays = parse_workout_days(isset($existing['workout_days']) ? (string)$existing['workout_days'] : null);
     if (array_key_exists('workout_days', $in)) {
         $days = normalize_workout_days_input($in['workout_days']);
         if (!$days) {

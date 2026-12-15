@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import http from '../api/http'
 
@@ -36,6 +36,65 @@ const error = ref('')
 const attr = computed(() => data.value?.attribute || null)
 const stats = computed(() => data.value?.stats || {})
 
+const WEEKDAYS = [
+  { v: 1, label: '一' },
+  { v: 2, label: '二' },
+  { v: 3, label: '三' },
+  { v: 4, label: '四' },
+  { v: 5, label: '五' },
+  { v: 6, label: '六' },
+  { v: 7, label: '日' },
+]
+
+const scheduleForm = reactive({
+  workout_start: '09:00',
+  workout_end: '09:50',
+  workout_days: [1, 2, 3, 4, 5],
+})
+const scheduleSaving = ref(false)
+const scheduleMessage = ref('')
+const scheduleError = ref('')
+
+function applySchedule(schedule) {
+  if (!schedule) return
+  scheduleForm.workout_start = schedule.workout_start || '09:00'
+  scheduleForm.workout_end = schedule.workout_end || '09:50'
+  scheduleForm.workout_days =
+    Array.isArray(schedule.workout_days) && schedule.workout_days.length
+      ? schedule.workout_days.map(Number)
+      : [1, 2, 3, 4, 5]
+}
+
+function toggleDay(v) {
+  const idx = scheduleForm.workout_days.indexOf(v)
+  if (idx >= 0) {
+    if (scheduleForm.workout_days.length <= 1) return
+    scheduleForm.workout_days.splice(idx, 1)
+  } else {
+    scheduleForm.workout_days.push(v)
+    scheduleForm.workout_days.sort((a, b) => a - b)
+  }
+}
+
+async function saveSchedule() {
+  scheduleError.value = ''
+  scheduleMessage.value = ''
+  scheduleSaving.value = true
+  try {
+    const { data } = await http.put('/api/schedule.php', {
+      workout_start: scheduleForm.workout_start,
+      workout_end: scheduleForm.workout_end,
+      workout_days: scheduleForm.workout_days,
+    })
+    applySchedule(data.schedule)
+    scheduleMessage.value = '已保存'
+  } catch (e) {
+    scheduleError.value = e?.response?.data?.error || '保存失败'
+  } finally {
+    scheduleSaving.value = false
+  }
+}
+
 function fmtNum(n) {
   if (n === null || n === undefined) return '—'
   return Number(n).toLocaleString('zh-CN')
@@ -51,8 +110,15 @@ onMounted(async () => {
     return
   }
   try {
-    const res = await http.get(`/api/attribute.php?type=${type.value}`)
-    data.value = res.data
+    const reqs = [http.get(`/api/attribute.php?type=${type.value}`)]
+    if (type.value === 'strength') {
+      reqs.push(http.get('/api/schedule.php'))
+    }
+    const results = await Promise.all(reqs)
+    data.value = results[0].data
+    if (results[1]) {
+      applySchedule(results[1].data.schedule)
+    }
   } catch (e) {
     error.value = e?.response?.data?.error || '加载失败，请刷新重试'
   } finally {
@@ -112,6 +178,42 @@ onMounted(async () => {
       </div>
 
       <div class="right-col">
+        <section v-if="type === 'strength'" class="card">
+          <p class="card-title">健身时段</p>
+          <div class="row">
+            <label class="field">
+              <span>开始</span>
+              <input v-model="scheduleForm.workout_start" type="time" />
+            </label>
+            <label class="field">
+              <span>结束</span>
+              <input v-model="scheduleForm.workout_end" type="time" />
+            </label>
+          </div>
+          <div class="days-row">
+            <span class="days-label">训练日</span>
+            <div class="day-chips">
+              <button
+                v-for="d in WEEKDAYS"
+                :key="d.v"
+                type="button"
+                :class="['day-chip', { active: scheduleForm.workout_days.includes(d.v) }]"
+                @click="toggleDay(d.v)"
+              >
+                {{ d.label }}
+              </button>
+            </div>
+          </div>
+          <p class="note">
+            默认周一至周五；工作日每周可休 1 天（≥4 天达标），周末不要求。时段内训练 XP ×1.2。
+          </p>
+          <p v-if="scheduleError" class="error">{{ scheduleError }}</p>
+          <p v-if="scheduleMessage" class="success">{{ scheduleMessage }}</p>
+          <button class="save-btn" type="button" :disabled="scheduleSaving" @click="saveSchedule">
+            {{ scheduleSaving ? '保存中…' : '保存时段' }}
+          </button>
+        </section>
+
         <section class="card">
           <p class="card-title">累计统计</p>
           <div class="stats-grid">
@@ -264,6 +366,113 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.field span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.field input {
+  background: var(--bg-soft);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  padding: 11px 12px;
+  color: var(--text);
+  font-size: 16px;
+  outline: none;
+  width: 100%;
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+}
+
+.field input:focus {
+  border-color: var(--pink);
+}
+
+.days-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.days-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.day-chips {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+
+.day-chip {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--card-border);
+  background: var(--bg-soft);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+}
+
+.day-chip.active {
+  background: linear-gradient(135deg, var(--pink), var(--purple));
+  border-color: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+
+.save-btn {
+  margin-top: 12px;
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  padding: 13px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, var(--pink), var(--purple));
+  cursor: pointer;
+}
+
+.save-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.error {
+  margin: 10px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.success {
+  margin: 10px 0 0;
+  color: var(--teal);
+  font-size: 13px;
 }
 
 .more-entry {

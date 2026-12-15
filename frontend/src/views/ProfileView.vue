@@ -6,16 +6,6 @@ import { logout } from '../stores/auth'
 
 const router = useRouter()
 
-const WEEKDAYS = [
-  { v: 1, label: '一' },
-  { v: 2, label: '二' },
-  { v: 3, label: '三' },
-  { v: 4, label: '四' },
-  { v: 5, label: '五' },
-  { v: 6, label: '六' },
-  { v: 7, label: '日' },
-]
-
 const form = reactive({
   gender: 'male',
   birth_year: '',
@@ -64,17 +54,6 @@ function apply(data) {
     : [1, 2, 3, 4, 5]
   form.strict_mode = !!p.strict_mode
   metrics.value = data.metrics || null
-}
-
-function toggleDay(v) {
-  const idx = form.workout_days.indexOf(v)
-  if (idx >= 0) {
-    if (form.workout_days.length <= 1) return
-    form.workout_days.splice(idx, 1)
-  } else {
-    form.workout_days.push(v)
-    form.workout_days.sort((a, b) => a - b)
-  }
 }
 
 async function doLogout() {
@@ -207,37 +186,6 @@ async function save() {
               ? '体脂率来自最近 30 天内的实测记录。'
               : '体脂率由 Deurenberg 公式按 BMI、年龄、性别估算，误差约 ±4%，仅供参考。'
           }}
-        </p>
-      </section>
-
-      <section class="card">
-        <p class="card-title">训练设置</p>
-        <div class="row">
-          <label class="field">
-            <span>推荐时段开始</span>
-            <input v-model="form.workout_start" type="time" />
-          </label>
-          <label class="field">
-            <span>推荐时段结束</span>
-            <input v-model="form.workout_end" type="time" />
-          </label>
-        </div>
-        <div class="days-row">
-          <span class="days-label">训练日</span>
-          <div class="day-chips">
-            <button
-              v-for="d in WEEKDAYS"
-              :key="d.v"
-              type="button"
-              :class="['day-chip', { active: form.workout_days.includes(d.v) }]"
-              @click="toggleDay(d.v)"
-            >
-              {{ d.label }}
-            </button>
-          </div>
-        </div>
-        <p class="note">
-          默认周一至周五；工作日每周可休 1 天（≥4 天达标），周末不要求。时段内训练 XP ×1.2。
         </p>
       </section>
 
