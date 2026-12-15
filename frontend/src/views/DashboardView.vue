@@ -1,14 +1,46 @@
 <script setup>
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import http from '../api/http'
 import { auth, logout } from '../stores/auth'
 
 const router = useRouter()
+const data = ref(null)
+const loading = ref(true)
+const error = ref('')
 
-const stats = [
-  { key: 'strength', name: '力量', icon: '♥', color: '#ef7aa8', level: 1, max: 4 },
-  { key: 'cardio', name: '有氧', icon: '⚡', color: '#57d6b0', level: 1, max: 4 },
-  { key: 'focus', name: '专注', icon: '◎', color: '#a07cf5', level: 1, max: 4 },
-]
+const meta = {
+  strength: { name: '力量', icon: '♥', color: '#ef7aa8' },
+  cardio: { name: '有氧', icon: '⚡', color: '#57d6b0' },
+  focus: { name: '专注', icon: '◎', color: '#a07cf5' },
+}
+
+const levelText = { low: '低', medium: '中', high: '高' }
+const fatLevelText = { low: '低', medium: '中', high: '高' }
+
+const stats = computed(() => {
+  if (!data.value) return []
+  return data.value.attributes.map((a) => ({ ...a, ...meta[a.type] }))
+})
+
+const metrics = computed(() => data.value?.metrics || null)
+const bodyType = computed(() => data.value?.body_type || null)
+const today = computed(() => data.value?.today || { minutes: 0, kcal: 0, in_window: false })
+
+function fmt(value, suffix = '') {
+  return value === null || value === undefined ? '—' : value + suffix
+}
+
+onMounted(async () => {
+  try {
+    const res = await http.get('/api/dashboard.php')
+    data.value = res.data
+  } catch (e) {
+    error.value = e?.response?.data?.error || '加载失败，请刷新重试'
+  } finally {
+    loading.value = false
+  }
+})
 
 async function doLogout() {
   await logout()
@@ -20,8 +52,8 @@ async function doLogout() {
   <div class="dash">
     <header class="dash-header">
       <div>
-        <p class="hello">健康</p>
-        <h1>{{ auth.user?.username || '健身者' }}</h1>
+        <p class="hello">{{ data?.status || '待训练' }}</p>
+        <h1>{{ auth.user?.username || data?.user?.username || '健身者' }}</h1>
       </div>
       <div class="actions">
         <router-link class="ghost" :to="{ name: 'profile' }">资料</router-link>
@@ -29,39 +61,100 @@ async function doLogout() {
       </div>
     </header>
 
-    <section class="section">
-      <h2 class="section-title">健身</h2>
-      <div class="stats">
-        <article v-for="s in stats" :key="s.key" class="stat-card">
-          <div class="stat-info">
-            <span class="stat-name" :style="{ color: s.color }">{{ s.name }}</span>
-            <span class="stat-level">等级 {{ s.level }}/{{ s.max }}</span>
-          </div>
-          <div
-            class="ring"
-            :style="{
-              background: `conic-gradient(${s.color} ${(s.level / s.max) * 100}%, #2a2a35 0)`,
-            }"
-          >
-            <div class="ring-inner" :style="{ color: s.color }">{{ s.icon }}</div>
-          </div>
-        </article>
-      </div>
-    </section>
+    <p v-if="loading" class="hint">加载中…</p>
+    <p v-else-if="error" class="hint error">{{ error }}</p>
 
-    <section class="section">
-      <h2 class="section-title">身体 &amp; 营养</h2>
-      <div class="info-card">
-        <p class="info-label">运动型</p>
-        <p class="info-value">肌肉：低 · 体脂：低</p>
-      </div>
-      <div class="info-card">
-        <p class="info-label">热量平衡</p>
-        <p class="info-value">尚未记录</p>
-      </div>
-    </section>
+    <div v-else class="layout">
+      <div class="main-col">
+        <section class="section">
+          <h2 class="section-title">健身</h2>
+          <div class="stats">
+            <article v-for="s in stats" :key="s.type" class="stat-card">
+              <div class="stat-info">
+                <span class="stat-name" :style="{ color: s.color }">{{ s.name }}</span>
+                <span class="stat-level">等级 {{ s.level }}/4</span>
+              </div>
+              <div
+                class="ring"
+                :title="`${s.effective_xp}${s.next_threshold ? ' / ' + s.next_threshold : ' · 满级'} XP`"
+                :style="{
+                  background: `conic-gradient(${s.color} ${s.progress}%, #2a2a35 0)`,
+                }"
+              >
+                <div class="ring-inner" :style="{ color: s.color }">{{ s.icon }}</div>
+              </div>
+            </article>
+          </div>
+        </section>
 
-    <p class="stage-note">阶段 0 骨架已就绪，训练与饮食记录将在下一阶段加入。</p>
+        <section class="section">
+          <h2 class="section-title">身体 &amp; 营养</h2>
+          <div class="info-card">
+            <p class="info-label">运动型</p>
+            <p class="info-value">
+              {{ bodyType?.label || '待完善资料' }}
+              <span v-if="bodyType?.label" class="sub">
+                （肌肉{{ levelText[bodyType.muscle_level] }} · 体脂{{ fatLevelText[bodyType.fat_level] }}）
+              </span>
+            </p>
+          </div>
+          <div class="info-card">
+            <p class="info-label">热量平衡</p>
+            <p class="info-value">尚未记录</p>
+          </div>
+        </section>
+      </div>
+
+      <aside class="desktop-extra">
+        <section class="section">
+          <h2 class="section-title">进阶数据</h2>
+          <div class="metrics">
+            <div class="metric">
+              <span class="metric-label">年龄</span>
+              <span class="metric-value">{{ fmt(metrics?.age) }}</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">BMI</span>
+              <span class="metric-value">{{ fmt(metrics?.bmi) }}</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">体脂率</span>
+              <span class="metric-value">{{ fmt(metrics?.body_fat_pct, '%') }}</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">体脂等级</span>
+              <span class="metric-value">{{ metrics?.fat_level ? fatLevelText[metrics.fat_level] : '—' }}</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">基础代谢</span>
+              <span class="metric-value">{{ fmt(metrics?.bmr_kcal, ' kcal') }}</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">每日消耗</span>
+              <span class="metric-value">{{ fmt(metrics?.tdee_kcal, ' kcal') }}</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2 class="section-title">今日概览</h2>
+          <div class="metrics">
+            <div class="metric">
+              <span class="metric-label">训练</span>
+              <span class="metric-value">{{ today.minutes }} 分钟</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">消耗</span>
+              <span class="metric-value">{{ today.kcal }} kcal</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">摄入</span>
+              <span class="metric-value">—</span>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
   </div>
 </template>
 
@@ -110,6 +203,23 @@ async function doLogout() {
 .ghost:hover,
 .logout:hover {
   color: var(--text);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.hint.error {
+  color: var(--danger);
+}
+
+.layout {
+  display: block;
+}
+
+.desktop-extra {
+  display: none;
 }
 
 .section {
@@ -195,10 +305,67 @@ async function doLogout() {
   font-size: 15px;
 }
 
-.stage-note {
-  margin-top: 32px;
-  text-align: center;
-  color: var(--muted);
+.info-value .sub {
   font-size: 12px;
+  color: var(--muted);
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.metric {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.metric-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.metric-value {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+@media (min-width: 900px) {
+  .dash {
+    max-width: 1040px;
+    padding: 40px 32px 64px;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 28px;
+    align-items: start;
+  }
+
+  .desktop-extra {
+    display: block;
+  }
+
+  .stat-card {
+    padding: 22px 24px;
+  }
+
+  .ring {
+    width: 66px;
+    height: 66px;
+  }
+
+  .ring-inner {
+    width: 52px;
+    height: 52px;
+    font-size: 20px;
+  }
 }
 </style>

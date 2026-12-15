@@ -181,7 +181,7 @@ async function save() {
         </div>
         <label class="check">
           <input v-model="form.strict_mode" type="checkbox" />
-          <span>严格模式：每天需在推荐时段内训练，否则扣进度（游戏化，默认关闭）</span>
+          <span>严格模式：每周至少 3 天在推荐时段内训练，未达标该周属性轻度衰减（游戏化，默认关闭）</span>
         </label>
         <p class="note">推荐时段仅用于提醒；标准模式下任何时间训练都计入。</p>
       </section>
