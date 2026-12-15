@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/metrics.php';
+require __DIR__ . '/lib/body.php';
 
 function fetch_profile(PDO $pdo, int $uid): array
 {
@@ -47,7 +48,7 @@ if ($method === 'GET') {
     json_out([
         'user' => ['id' => $uid, 'username' => $user['username']],
         'profile' => normalize_profile($row),
-        'metrics' => build_metrics($row),
+        'metrics' => build_metrics($row, latest_measured_body_fat($pdo, $uid)),
     ]);
 }
 
@@ -103,7 +104,7 @@ if ($method === 'PUT') {
     json_out([
         'user' => ['id' => $uid, 'username' => $user['username']],
         'profile' => normalize_profile($row),
-        'metrics' => build_metrics($row),
+        'metrics' => build_metrics($row, latest_measured_body_fat($pdo, $uid)),
     ]);
 }
 

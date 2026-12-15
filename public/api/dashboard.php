@@ -5,6 +5,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/metrics.php';
 require __DIR__ . '/lib/gamification.php';
 require __DIR__ . '/lib/diet.php';
+require __DIR__ . '/lib/body.php';
 
 require_method('GET');
 
@@ -21,7 +22,7 @@ if (!$profile) {
     $profile = $stmt->fetch();
 }
 
-$metrics = build_metrics($profile);
+$metrics = build_metrics($profile, latest_measured_body_fat($pdo, $uid));
 $attributes = attributes_progress($pdo, $uid);
 
 $strengthLevel = 1;
@@ -39,14 +40,15 @@ $status = activity_status($lastAny);
 
 $today = date('Y-m-d');
 $stmt = $pdo->prepare(
-    'SELECT COALESCE(SUM(minutes), 0) AS minutes,
+    'SELECT COUNT(*) AS count,
+            COALESCE(SUM(minutes), 0) AS minutes,
             COALESCE(SUM(kcal), 0) AS kcal,
             COALESCE(MAX(in_window), 0) AS in_window
      FROM workouts
      WHERE user_id = ? AND DATE(performed_at) = ?'
 );
 $stmt->execute([$uid, $today]);
-$todayRow = $stmt->fetch() ?: ['minutes' => 0, 'kcal' => 0, 'in_window' => 0];
+$todayRow = $stmt->fetch() ?: ['count' => 0, 'minutes' => 0, 'kcal' => 0, 'in_window' => 0];
 
 // 今日饮食：有明细用明细，否则用画像基线估算
 $stmt = $pdo->prepare(
@@ -87,6 +89,7 @@ json_out([
     ],
     'status' => $status,
     'today' => [
+        'count' => (int)($todayRow['count'] ?? 0),
         'minutes' => (int)$todayRow['minutes'],
         'kcal' => (int)$todayRow['kcal'],
         'in_window' => (bool)$todayRow['in_window'],

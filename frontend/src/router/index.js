@@ -5,6 +5,7 @@ import DashboardView from '../views/DashboardView.vue'
 import ProfileView from '../views/ProfileView.vue'
 import TrainView from '../views/TrainView.vue'
 import DietView from '../views/DietView.vue'
+import BodyView from '../views/BodyView.vue'
 
 const routes = [
   { path: '/', name: 'dashboard', component: DashboardView, meta: { requiresAuth: true } },
@@ -12,6 +13,7 @@ const routes = [
   { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
   { path: '/train', name: 'train', component: TrainView, meta: { requiresAuth: true } },
   { path: '/diet', name: 'diet', component: DietView, meta: { requiresAuth: true } },
+  { path: '/body', name: 'body', component: BodyView, meta: { requiresAuth: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 

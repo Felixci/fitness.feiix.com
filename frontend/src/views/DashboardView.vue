@@ -25,7 +25,7 @@ const stats = computed(() => {
 
 const metrics = computed(() => data.value?.metrics || null)
 const bodyType = computed(() => data.value?.body_type || null)
-const today = computed(() => data.value?.today || { minutes: 0, kcal: 0, in_window: false })
+const today = computed(() => data.value?.today || { count: 0, minutes: 0, kcal: 0, in_window: false })
 const nutrition = computed(() => data.value?.nutrition || null)
 const balanceLabel = computed(
   () =>
@@ -135,6 +135,10 @@ async function doLogout() {
           <h2 class="section-title">进阶数据</h2>
           <div class="metrics">
             <div class="metric">
+              <span class="metric-label">体重</span>
+              <span class="metric-value">{{ fmt(metrics?.weight_kg, ' kg') }}</span>
+            </div>
+            <div class="metric">
               <span class="metric-label">年龄</span>
               <span class="metric-value">{{ fmt(metrics?.age) }}</span>
             </div>
@@ -143,7 +147,7 @@ async function doLogout() {
               <span class="metric-value">{{ fmt(metrics?.bmi) }}</span>
             </div>
             <div class="metric">
-              <span class="metric-label">体脂率</span>
+              <span class="metric-label">体脂率{{ metrics?.body_fat_source === 'measured' ? '（实测）' : '' }}</span>
               <span class="metric-value">{{ fmt(metrics?.body_fat_pct, '%') }}</span>
             </div>
             <div class="metric">
@@ -166,7 +170,7 @@ async function doLogout() {
           <div class="metrics">
             <div class="metric">
               <span class="metric-label">训练</span>
-              <span class="metric-value">{{ today.minutes }} 分钟</span>
+              <span class="metric-value">{{ today.count }} 次 · {{ today.minutes }} 分钟</span>
             </div>
             <div class="metric">
               <span class="metric-label">消耗</span>

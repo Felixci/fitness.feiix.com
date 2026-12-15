@@ -98,9 +98,7 @@
 - GET/POST/DELETE /api/workouts.php
 - GET/PUT /api/diet-profile.php
 - GET/POST/DELETE /api/meals.php
-
-规划：
-- GET/POST /api/body-metrics.php
+- GET/POST/DELETE /api/body-metrics.php
 
 ## 6. 前端
 
@@ -198,3 +196,9 @@
 - 每日摄入：当天有明细记录 → 用明细合计（已记录）；否则用画像基线（按画像估算）；都没有则提示未设置。
 - 热量平衡 = 有效摄入 − TDEE；±200 内为平衡，低于 −200 赤字，高于 +200 过剩。
 - 功能：3 套预设模板、按 TDEE 比例（早25/午35/晚30/加餐10）生成、一键按画像记录今天、部分记录时按画像补齐其余餐次。
+
+### 10.7 身体数据（阶段 2b）
+- `body_metrics` 记录体重/体脂（同一天覆盖更新）；最新体重同步到 `profiles.weight_kg`，联动 BMI / BMR / TDEE / 体型 / 热量平衡。
+- 体脂率优先用最近 30 天内的实测值，否则用 Deurenberg 估算；返回 `body_fat_source`（measured / estimated）。
+- 删除最新记录后，体重回退到剩余最新记录；全部删除则保留资料里最后一次值。
+- 首页今日概览训练显示「N 次 · X 分钟」（力量不记时长）。

@@ -134,6 +134,7 @@ async function save() {
             </select>
           </label>
         </div>
+        <router-link class="body-link" :to="{ name: 'body' }">→ 记录体重 / 查看身体数据</router-link>
       </section>
 
       <section class="card">
@@ -148,7 +149,7 @@ async function save() {
             <span class="metric-value">{{ metrics.bmi ?? '—' }}</span>
           </div>
           <div class="metric">
-            <span class="metric-label">体脂率</span>
+            <span class="metric-label">体脂率{{ metrics.body_fat_source === 'measured' ? '（实测）' : '（估算）' }}</span>
             <span class="metric-value">{{ metrics.body_fat_pct !== null ? metrics.body_fat_pct + '%' : '—' }}</span>
           </div>
           <div class="metric">
@@ -164,7 +165,13 @@ async function save() {
             <span class="metric-value">{{ metrics.tdee_kcal ? metrics.tdee_kcal + ' kcal' : '—' }}</span>
           </div>
         </div>
-        <p class="note">体脂率由 Deurenberg 公式按 BMI、年龄、性别估算，误差约 ±4%，仅供参考。</p>
+        <p class="note">
+          {{
+            metrics && metrics.body_fat_source === 'measured'
+              ? '体脂率来自最近 30 天内的实测记录。'
+              : '体脂率由 Deurenberg 公式按 BMI、年龄、性别估算，误差约 ±4%，仅供参考。'
+          }}
+        </p>
       </section>
 
       <section class="card">
@@ -282,6 +289,18 @@ async function save() {
 
 .field input[readonly] {
   color: var(--muted);
+}
+
+.body-link {
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--pink);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.body-link:hover {
+  text-decoration: underline;
 }
 
 .metrics {

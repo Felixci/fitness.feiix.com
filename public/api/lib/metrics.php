@@ -77,8 +77,9 @@ function fat_level(?float $bodyFatPct, string $gender): ?string
 
 /**
  * 由 profiles 行计算派生指标。
+ * $measuredBodyFat：最近实测体脂率（可选）；有则优先于 Deurenberg 估算值。
  */
-function build_metrics(array $profile): array
+function build_metrics(array $profile, ?float $measuredBodyFat = null): array
 {
     $age = calc_age(isset($profile['birth_year']) ? (int)$profile['birth_year'] : null);
     $height = isset($profile['height_cm']) ? (float)$profile['height_cm'] : 0.0;
@@ -86,7 +87,16 @@ function build_metrics(array $profile): array
     $gender = $profile['gender'] ?? 'other';
 
     $bmi = calc_bmi($weight, $height);
-    $bodyFat = ($bmi !== null && $age !== null) ? calc_body_fat($bmi, $age, $gender) : null;
+    $estimatedBodyFat = ($bmi !== null && $age !== null) ? calc_body_fat($bmi, $age, $gender) : null;
+
+    if ($measuredBodyFat !== null) {
+        $bodyFat = $measuredBodyFat;
+        $bodyFatSource = 'measured';
+    } else {
+        $bodyFat = $estimatedBodyFat;
+        $bodyFatSource = $estimatedBodyFat === null ? null : 'estimated';
+    }
+
     $bmr = ($age !== null && $height > 0 && $weight > 0)
         ? calc_bmr($weight, $height, $age, $gender)
         : null;
@@ -94,8 +104,11 @@ function build_metrics(array $profile): array
 
     return [
         'age' => $age,
+        'weight_kg' => $weight > 0 ? round($weight, 1) : null,
         'bmi' => $bmi === null ? null : round($bmi, 1),
         'body_fat_pct' => $bodyFat === null ? null : round($bodyFat, 1),
+        'body_fat_estimated' => $estimatedBodyFat === null ? null : round($estimatedBodyFat, 1),
+        'body_fat_source' => $bodyFatSource,
         'bmr_kcal' => $bmr === null ? null : (int)round($bmr),
         'tdee_kcal' => $tdee === null ? null : (int)round($tdee),
         'fat_level' => fat_level($bodyFat, $gender),
