@@ -35,21 +35,6 @@ const error = ref('')
 
 const attr = computed(() => data.value?.attribute || null)
 const stats = computed(() => data.value?.stats || {})
-const exercises = computed(() => data.value?.exercises || [])
-const recent = computed(() => data.value?.recent || [])
-const muscleGroups = computed(() => data.value?.muscle_groups || {})
-
-const groupedExercises = computed(() => {
-  if (type.value !== 'strength') return []
-  const order = Object.keys(muscleGroups.value)
-  return order
-    .map((key) => ({
-      key,
-      label: muscleGroups.value[key],
-      items: exercises.value.filter((e) => e.muscle_group === key),
-    }))
-    .filter((g) => g.items.length)
-})
 
 function fmtNum(n) {
   if (n === null || n === undefined) return '—'
@@ -58,16 +43,6 @@ function fmtNum(n) {
 
 function fmtTime(v) {
   return String(v || '').slice(0, 16)
-}
-
-function historyTitle(w) {
-  if (type.value === 'strength') {
-    const parts = [`${w.sets}组×${w.reps}次`]
-    if (w.weight_kg) parts.push(`${w.weight_kg}kg`)
-    return `${w.exercise} · ${parts.join(' · ')}`
-  }
-  const map = { low: '低', medium: '中', high: '高' }
-  return `${w.exercise} · ${w.minutes}分钟 · ${map[w.intensity] || ''}`
 }
 
 onMounted(async () => {
@@ -134,7 +109,9 @@ onMounted(async () => {
             最近一次：{{ data.last_workout_at ? fmtTime(data.last_workout_at) : '还没有记录' }}
           </p>
         </section>
+      </div>
 
+      <div class="right-col">
         <section class="card">
           <p class="card-title">累计统计</p>
           <div class="stats-grid">
@@ -160,43 +137,11 @@ onMounted(async () => {
             </div>
           </div>
         </section>
-      </div>
 
-      <div class="right-col">
-        <section class="card">
-          <p class="card-title">推荐动作</p>
-          <template v-if="type === 'strength'">
-            <div v-for="g in groupedExercises" :key="g.key" class="ex-group">
-              <p class="ex-group-title">{{ g.label }}</p>
-              <ul class="ex-list">
-                <li v-for="e in g.items" :key="e.key" class="ex-item">
-                  <span class="ex-name">{{ e.name }}</span>
-                  <span class="ex-tag">{{ e.is_compound ? '复合' : '专项' }}</span>
-                  <span v-if="e.is_bodyweight" class="ex-tag">自重</span>
-                </li>
-              </ul>
-            </div>
-          </template>
-          <ul v-else class="ex-list">
-            <li v-for="e in exercises" :key="e.key" class="ex-item">
-              <span class="ex-name">{{ e.name }}</span>
-              <span class="ex-tag">MET {{ e.met }}</span>
-            </li>
-          </ul>
-        </section>
-
-        <section class="card">
-          <p class="card-title">最近记录</p>
-          <p v-if="!recent.length" class="hint">还没有该属性的训练记录。</p>
-          <ul v-else class="his-list">
-            <li v-for="w in recent" :key="w.id" class="his-item">
-              <div class="his-title">{{ historyTitle(w) }}</div>
-              <div class="his-meta">
-                {{ fmtTime(w.performed_at) }} · {{ w.kcal }} kcal · +{{ w.xp_awarded }} XP
-              </div>
-            </li>
-          </ul>
-        </section>
+        <router-link class="more-entry" :to="{ name: 'attr-more', params: { type } }">
+          <span>推荐动作与最近记录</span>
+          <span class="entry-arrow">›</span>
+        </router-link>
       </div>
     </div>
   </div>
@@ -319,6 +264,30 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+
+.more-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.more-entry:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.entry-arrow {
+  color: var(--muted);
+  font-size: 18px;
 }
 
 .stat {

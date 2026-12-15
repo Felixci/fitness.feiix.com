@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/metrics.php';
 require __DIR__ . '/lib/body.php';
+require __DIR__ . '/lib/schedule.php';
 
 function fetch_profile(PDO $pdo, int $uid): array
 {
@@ -28,6 +29,7 @@ function normalize_profile(array $row): array
         'activity_level' => $row['activity_level'] ?? 'sedentary',
         'workout_start' => substr((string)$row['workout_start'], 0, 5),
         'workout_end' => substr((string)$row['workout_end'], 0, 5),
+        'workout_days' => parse_workout_days(isset($row['workout_days']) ? (string)$row['workout_days'] : null),
         'strict_mode' => (int)($row['strict_mode'] ?? 0),
         'updated_at' => $row['updated_at'],
     ];
@@ -81,23 +83,35 @@ if ($method === 'PUT') {
         json_out(['error' => '活动水平参数不合法'], 422);
     }
 
-    $start = (string)($in['workout_start'] ?? '18:00');
-    $end = (string)($in['workout_end'] ?? '22:00');
+    $start = (string)($in['workout_start'] ?? '09:00');
+    $end = (string)($in['workout_end'] ?? '09:50');
     if (!valid_time($start) || !valid_time($end)) {
         json_out(['error' => '训练时段格式应为 HH:MM'], 422);
     }
+
+    $existing = fetch_profile($pdo, $uid);
+    $existingDays = parse_workout_days(isset($existing['workout_days']) ? (string)$existing['workout_days'] : null);
+    if (array_key_exists('workout_days', $in)) {
+        $days = normalize_workout_days_input($in['workout_days']);
+        if (!$days) {
+            json_out(['error' => '训练日至少选择一天'], 422);
+        }
+    } else {
+        $days = $existingDays;
+    }
+    $daysStr = implode(',', $days);
 
     $strict = !empty($in['strict_mode']) ? 1 : 0;
 
     $stmt = $pdo->prepare(
         'UPDATE profiles SET
             gender = ?, birth_year = ?, height_cm = ?, weight_kg = ?,
-            activity_level = ?, workout_start = ?, workout_end = ?, strict_mode = ?
+            activity_level = ?, workout_start = ?, workout_end = ?, workout_days = ?, strict_mode = ?
          WHERE user_id = ?'
     );
     $stmt->execute([
         $gender, $birthYear, $height, $weight,
-        $activity, $start . ':00', $end . ':00', $strict, $uid,
+        $activity, $start . ':00', $end . ':00', $daysStr, $strict, $uid,
     ]);
 
     $row = fetch_profile($pdo, $uid);

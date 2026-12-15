@@ -6,6 +6,7 @@ require __DIR__ . '/lib/metrics.php';
 require __DIR__ . '/lib/gamification.php';
 require __DIR__ . '/lib/diet.php';
 require __DIR__ . '/lib/body.php';
+require __DIR__ . '/lib/schedule.php';
 
 require_method('GET');
 
@@ -53,6 +54,8 @@ $bodyType = body_type_label($muscleLevel, $metrics['fat_level']);
 
 $lastAny = last_workout_at($pdo, $uid);
 $status = activity_status($lastAny);
+
+$workoutWindow = compute_workout_window($pdo, $uid, $profile);
 
 // 连续打卡（标准口径：当天有任意训练即打卡）
 $stmt = $pdo->prepare(
@@ -125,6 +128,7 @@ json_out([
         'fat_level' => $metrics['fat_level'],
     ],
     'status' => $status,
+    'workout_window' => $workoutWindow,
     'streak' => [
         'current' => $streakDays,
         'last_date' => $workoutDates[0] ?? null,

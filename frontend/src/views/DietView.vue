@@ -1,6 +1,21 @@
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
 import http from '../api/http'
+
+const route = useRoute()
+const isDesktop = ref(false)
+let mediaQuery = null
+
+function updateDesktop() {
+  isDesktop.value = mediaQuery ? mediaQuery.matches : false
+}
+
+const isManage = computed(() => route.name === 'diet-manage')
+const showBalance = computed(() => isDesktop.value || !isManage.value)
+const showManage = computed(() => isDesktop.value || isManage.value)
+const backTarget = computed(() => (isManage.value ? { name: 'diet' } : { name: 'dashboard' }))
+const pageTitle = computed(() => (isManage.value ? '饮食记录与画像' : '饮食'))
 
 const SLOT_LABELS = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐', snack: '加餐' }
 
@@ -275,6 +290,9 @@ function generateFromTDEE() {
 }
 
 onMounted(async () => {
+  mediaQuery = window.matchMedia('(min-width: 900px)')
+  updateDesktop()
+  mediaQuery.addEventListener('change', updateDesktop)
   try {
     await loadAll()
   } catch (e) {
@@ -283,21 +301,31 @@ onMounted(async () => {
     loading.value = false
   }
 })
+
+onUnmounted(() => {
+  if (mediaQuery) {
+    mediaQuery.removeEventListener('change', updateDesktop)
+  }
+})
 </script>
 
 <template>
   <div class="diet">
     <header class="page-header">
-      <router-link class="back" :to="{ name: 'dashboard' }">← 返回</router-link>
-      <h1>饮食</h1>
+      <router-link class="back" :to="backTarget">← 返回</router-link>
+      <h1>{{ pageTitle }}</h1>
     </header>
 
     <p v-if="loading" class="hint">加载中…</p>
 
-    <div v-else class="diet-layout">
-      <div class="left-col">
-        <section class="card">
-          <p class="card-title">今日热量平衡</p>
+    <template v-else>
+      <p v-if="error" class="error">{{ error }}</p>
+      <p v-if="message" class="success">{{ message }}</p>
+
+      <div class="diet-layout">
+        <div class="left-col">
+          <section v-if="showBalance" class="card">
+            <p class="card-title">今日热量平衡</p>
 
           <div class="balance-grid">
             <div class="b-item">
@@ -343,13 +371,19 @@ onMounted(async () => {
             <p>今日只记录了部分餐次（{{ loggedSlots.size }} 个餐次），当前按明细合计计算。</p>
             <button class="btn ghost-btn" type="button" @click="fillMissing">按画像补齐其余餐</button>
           </div>
+          </section>
 
-          <p v-if="error" class="error">{{ error }}</p>
-          <p v-if="message" class="success">{{ message }}</p>
-        </section>
+          <router-link
+            v-if="!isDesktop && !isManage"
+            class="manage-entry"
+            :to="{ name: 'diet-manage' }"
+          >
+            <span>饮食记录与画像</span>
+            <span class="entry-arrow">›</span>
+          </router-link>
 
-        <section class="card">
-          <p class="card-title">今日记录</p>
+          <section v-if="showManage" class="card">
+            <p class="card-title">今日记录</p>
           <p v-if="!todayMeals.length" class="hint">
             今天还没有明细记录；当前{{ configured ? '按画像估算' : '无摄入数据' }}。
           </p>
@@ -399,7 +433,7 @@ onMounted(async () => {
         </section>
       </div>
 
-      <div class="right-col">
+      <div v-if="showManage" class="right-col">
         <section class="card">
           <p class="card-title">我的饮食画像（典型一天）</p>
           <p class="hint">
@@ -441,7 +475,8 @@ onMounted(async () => {
           </button>
         </section>
       </div>
-    </div>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -578,6 +613,30 @@ onMounted(async () => {
   margin: 0 0 10px;
   color: #f0b45a;
   line-height: 1.5;
+}
+
+.manage-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.manage-entry:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.entry-arrow {
+  color: var(--muted);
+  font-size: 18px;
 }
 
 .error {

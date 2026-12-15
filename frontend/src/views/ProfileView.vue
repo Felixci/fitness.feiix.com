@@ -1,6 +1,20 @@
 <script setup>
 import { reactive, ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import http from '../api/http'
+import { logout } from '../stores/auth'
+
+const router = useRouter()
+
+const WEEKDAYS = [
+  { v: 1, label: '一' },
+  { v: 2, label: '二' },
+  { v: 3, label: '三' },
+  { v: 4, label: '四' },
+  { v: 5, label: '五' },
+  { v: 6, label: '六' },
+  { v: 7, label: '日' },
+]
 
 const form = reactive({
   gender: 'male',
@@ -8,8 +22,9 @@ const form = reactive({
   height_cm: '',
   weight_kg: '',
   activity_level: 'sedentary',
-  workout_start: '18:00',
-  workout_end: '22:00',
+  workout_start: '09:00',
+  workout_end: '09:50',
+  workout_days: [1, 2, 3, 4, 5],
   strict_mode: false,
 })
 
@@ -42,10 +57,30 @@ function apply(data) {
   form.height_cm = p.height_cm ?? ''
   form.weight_kg = p.weight_kg ?? ''
   form.activity_level = p.activity_level || 'sedentary'
-  form.workout_start = p.workout_start || '18:00'
-  form.workout_end = p.workout_end || '22:00'
+  form.workout_start = p.workout_start || '09:00'
+  form.workout_end = p.workout_end || '09:50'
+  form.workout_days = Array.isArray(p.workout_days) && p.workout_days.length
+    ? p.workout_days.map(Number)
+    : [1, 2, 3, 4, 5]
   form.strict_mode = !!p.strict_mode
   metrics.value = data.metrics || null
+}
+
+function toggleDay(v) {
+  const idx = form.workout_days.indexOf(v)
+  if (idx >= 0) {
+    if (form.workout_days.length <= 1) return
+    form.workout_days.splice(idx, 1)
+  } else {
+    form.workout_days.push(v)
+    form.workout_days.sort((a, b) => a - b)
+  }
+}
+
+async function doLogout() {
+  if (!window.confirm('确定退出登录？')) return
+  await logout()
+  router.push({ name: 'login' })
 }
 
 onMounted(async () => {
@@ -72,6 +107,7 @@ async function save() {
       activity_level: form.activity_level,
       workout_start: form.workout_start,
       workout_end: form.workout_end,
+      workout_days: form.workout_days,
       strict_mode: form.strict_mode,
     })
     apply(data)
@@ -186,7 +222,23 @@ async function save() {
             <input v-model="form.workout_end" type="time" />
           </label>
         </div>
-        <p class="note">推荐时段内训练 XP 额外 ×1.2（仅作激励，任何时间训练都计入）。</p>
+        <div class="days-row">
+          <span class="days-label">训练日</span>
+          <div class="day-chips">
+            <button
+              v-for="d in WEEKDAYS"
+              :key="d.v"
+              type="button"
+              :class="['day-chip', { active: form.workout_days.includes(d.v) }]"
+              @click="toggleDay(d.v)"
+            >
+              {{ d.label }}
+            </button>
+          </div>
+        </div>
+        <p class="note">
+          默认周一至周五；工作日每周可休 1 天（≥4 天达标），周末不要求。时段内训练 XP ×1.2。
+        </p>
       </section>
 
       <p v-if="error" class="error">{{ error }}</p>
@@ -195,6 +247,7 @@ async function save() {
       <button class="save" type="button" :disabled="saving" @click="save">
         {{ saving ? '保存中…' : '保存' }}
       </button>
+      <button class="logout-btn" type="button" @click="doLogout">退出登录</button>
     </template>
   </div>
 </template>
@@ -378,5 +431,58 @@ async function save() {
 .save:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.days-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.days-label {
+  font-size: 12px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.day-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.day-chip {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--card-border);
+  background: var(--bg-soft);
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.day-chip.active {
+  background: linear-gradient(135deg, var(--pink), var(--purple));
+  border-color: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+
+.logout-btn {
+  width: 100%;
+  margin-top: 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 13px;
+  font-size: 15px;
+  background: transparent;
+  color: var(--danger);
+  cursor: pointer;
+}
+
+.logout-btn:hover {
+  border-color: rgba(255, 107, 107, 0.5);
 }
 </style>

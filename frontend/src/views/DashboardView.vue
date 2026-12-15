@@ -1,10 +1,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import http from '../api/http'
-import { auth, logout } from '../stores/auth'
+import { auth } from '../stores/auth'
 
-const router = useRouter()
 const data = ref(null)
 const loading = ref(true)
 const error = ref('')
@@ -28,6 +26,7 @@ const bodyType = computed(() => data.value?.body_type || null)
 const today = computed(() => data.value?.today || { count: 0, minutes: 0, kcal: 0, in_window: false })
 const streak = computed(() => data.value?.streak || { current: 0, last_date: null })
 const nutrition = computed(() => data.value?.nutrition || null)
+const workoutWindow = computed(() => data.value?.workout_window || null)
 const balanceLabel = computed(
   () =>
     ({
@@ -58,11 +57,6 @@ onMounted(async () => {
     loading.value = false
   }
 })
-
-async function doLogout() {
-  await logout()
-  router.push({ name: 'login' })
-}
 </script>
 
 <template>
@@ -79,7 +73,6 @@ async function doLogout() {
         <router-link class="ghost" :to="{ name: 'diet' }">饮食</router-link>
         <router-link class="ghost" :to="{ name: 'stats' }">统计</router-link>
         <router-link class="ghost" :to="{ name: 'profile' }">资料</router-link>
-        <button class="logout" type="button" @click="doLogout">退出</button>
       </div>
     </header>
 
@@ -111,14 +104,49 @@ async function doLogout() {
                 >
                   <div class="ring-inner" :style="{ color: s.color }">{{ s.icon }}</div>
                 </div>
-                <span class="stat-arrow">›</span>
               </div>
-              <div v-if="s.recovery_progress !== null" class="recovery-row">
-                <span class="hourglass">⏳</span>
-                <div class="recovery-bar">
+
+              <div v-if="s.type === 'strength' && workoutWindow" class="window-box">
+                <div class="window-head">
+                  <span class="window-label">健身时段</span>
+                  <span
+                    class="window-icon"
+                    :style="{ color: workoutWindow.completed ? s.color : 'var(--muted)' }"
+                  >
+                    <svg
+                      v-if="workoutWindow.completed"
+                      viewBox="0 0 24 24"
+                      width="14"
+                      height="14"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.4"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M4 12.5l5 5L20 6.5" />
+                    </svg>
+                    <svg
+                      v-else
+                      viewBox="0 0 24 24"
+                      width="14"
+                      height="14"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9" />
+                    </svg>
+                  </span>
+                </div>
+                <div class="window-bar">
                   <div
-                    class="recovery-fill"
-                    :style="{ width: s.recovery_progress + '%', background: s.color }"
+                    class="window-fill"
+                    :style="{ width: workoutWindow.progress + '%', background: s.color }"
                   ></div>
                 </div>
               </div>
@@ -304,11 +332,11 @@ async function doLogout() {
 .stat-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: var(--radius);
-  padding: 18px 20px;
+  padding: 22px;
   text-decoration: none;
   color: inherit;
   cursor: pointer;
@@ -318,44 +346,49 @@ async function doLogout() {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
 }
 
 .stat-card:hover {
   border-color: rgba(255, 255, 255, 0.18);
 }
 
-.recovery-row {
+.window-box {
+  background: var(--bg-soft);
+  border-radius: 12px;
+  padding: 12px 14px 14px;
+}
+
+.window-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  background: var(--bg-soft);
-  border-radius: 10px;
-  padding: 9px 12px;
+  justify-content: space-between;
+  margin-bottom: 10px;
 }
 
-.hourglass {
+.window-label {
   font-size: 13px;
-  opacity: 0.85;
+  color: var(--muted);
 }
 
-.recovery-bar {
-  flex: 1;
-  height: 8px;
+.window-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.window-bar {
+  height: 10px;
   border-radius: 999px;
   background: #2a2a35;
   overflow: hidden;
 }
 
-.recovery-fill {
+.window-fill {
   height: 100%;
   border-radius: 999px;
   transition: width 0.3s ease;
-}
-
-.stat-arrow {
-  margin-left: 8px;
-  color: var(--muted);
-  font-size: 18px;
 }
 
 .stat-info {
@@ -365,8 +398,8 @@ async function doLogout() {
 }
 
 .stat-name {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
 }
 
 .stat-level {
@@ -375,23 +408,24 @@ async function doLogout() {
 }
 
 .ring {
-  width: 58px;
-  height: 58px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .ring-inner {
-  width: 46px;
-  height: 46px;
+  width: 58px;
+  height: 58px;
   border-radius: 50%;
   background: var(--card);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  font-size: 22px;
 }
 
 .info-card {
@@ -480,18 +514,22 @@ async function doLogout() {
   }
 
   .stat-card {
-    padding: 22px 24px;
+    padding: 26px 28px;
+  }
+
+  .stat-name {
+    font-size: 20px;
   }
 
   .ring {
-    width: 66px;
-    height: 66px;
+    width: 84px;
+    height: 84px;
   }
 
   .ring-inner {
-    width: 52px;
-    height: 52px;
-    font-size: 20px;
+    width: 68px;
+    height: 68px;
+    font-size: 26px;
   }
 }
 </style>
