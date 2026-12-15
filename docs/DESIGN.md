@@ -93,10 +93,11 @@
 - POST /api/auth/logout.php
 - GET  /api/auth/me.php
 - GET/PUT /api/profile.php
+- GET  /api/dashboard.php
+- GET/POST /api/exercises.php
+- GET/POST/DELETE /api/workouts.php
 
 规划：
-- GET /api/dashboard.php
-- GET/POST/DELETE /api/workouts.php
 - GET/POST /api/meals.php
 - GET/POST /api/body-metrics.php
 
@@ -184,5 +185,8 @@
 | 核心 | 平板支撑 | 专项 | 简单 |
 | 核心 | 卷腹 | 专项 | 简单 |
 | 核心 | 侧平板 | 专项（推荐补充） | 简单 |
+
+默认有氧（9）：跑步机、健身车、椭圆机、划船机、户外跑步、骑行、游泳、跳绳、沙袋/拳击。
+默认专注（6）：篮球、羽毛球、瑜伽、冥想、钓鱼、射击练习。
 
 自定义动作：填写名称 + 所属肌群，存入个人动作库。

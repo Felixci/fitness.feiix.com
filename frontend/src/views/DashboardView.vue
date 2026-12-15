@@ -56,6 +56,7 @@ async function doLogout() {
         <h1>{{ auth.user?.username || data?.user?.username || '健身者' }}</h1>
       </div>
       <div class="actions">
+        <router-link class="ghost" :to="{ name: 'train' }">训练</router-link>
         <router-link class="ghost" :to="{ name: 'profile' }">资料</router-link>
         <button class="logout" type="button" @click="doLogout">退出</button>
       </div>
