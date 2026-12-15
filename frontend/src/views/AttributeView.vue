@@ -48,6 +48,7 @@ const planForm = reactive({
 const planDates = reactive({ today: '' })
 const planOptions = ref({ chest: '胸', shoulder: '肩', back: '背', legs: '腿', rest: '休息' })
 const planWeek = ref(null)
+const usedPlans = ref({})
 const todayCompleted = ref(false)
 const scheduleSaving = ref(false)
 const scheduleMessage = ref('')
@@ -66,9 +67,16 @@ function applyPlan(data) {
   todayCompleted.value = !!data.today?.completed
   if (data.options) planOptions.value = data.options
   planWeek.value = data.week || null
+  usedPlans.value = data.used_plans || {}
+}
+
+function usedElsewhere(value) {
+  const date = usedPlans.value[value]
+  return !!date && date !== planDates.today
 }
 
 function togglePlan(value) {
+  if (usedElsewhere(value)) return
   planForm.today = planForm.today === value ? null : value
 }
 
@@ -207,8 +215,10 @@ onMounted(async () => {
                   {
                     active: planForm.today === val,
                     done: todayCompleted && planForm.today === val,
+                    used: usedElsewhere(val),
                   },
                 ]"
+                :disabled="usedElsewhere(val)"
                 @click="togglePlan(val)"
               >
                 {{ planOptions[val] }}
@@ -484,6 +494,13 @@ onMounted(async () => {
 
 .plan-chip.done {
   box-shadow: 0 0 0 1px var(--teal) inset;
+}
+
+.plan-chip.used {
+  opacity: 0.75;
+  border-color: rgba(87, 214, 176, 0.55);
+  color: var(--teal);
+  cursor: not-allowed;
 }
 
 .chip-check {
