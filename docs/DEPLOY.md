@@ -20,14 +20,16 @@ DB_PASS=你的数据库密码
 ## 3. 构建前端（本地）
 ```bash
 cd frontend
-npm install
+rm -rf ../public/assets
 npm run build      # 生成到 public/
+cd ..
+find public -name "*.php" -exec php -l {} \;
 ```
 
 ## 4. 提交并推送
 ```bash
 git add -A
-git commit -m "阶段0：骨架与登录"
+git commit -m "更新说明"
 git push origin main
 ```
 
@@ -51,14 +53,31 @@ location / {
 
 ## 8. 验证
 - 打开 `https://fitness.feiix.com/` → 出现登录页。
-- 注册一个账号 → 进入仪表盘占位页。
+- 注册并登录 → 进入首页（真实数据）。
 - 刷新页面仍是登录态（session 生效）。
 - `https://fitness.feiix.com/.env` → 404。
 
-## 9. PWA（可选 Nginx 规则）
-在站点配置文件 `server { }` 内增加，确保 Service Worker 更新及时：
+## 9. PWA / Nginx 最终规则
+站点配置文件 `server { }` 内应有：
+
 ```nginx
+location / {
+    try_files $uri $uri/ /index.html;
+}
+
 location = /sw.js {
     add_header Cache-Control "no-cache";
 }
 ```
+
+并确认站点原有安全规则已拒绝 `.git`、`.env`、`*.sql` 访问（见宝塔站点配置中的敏感文件/敏感目录规则）。
+
+## 10. 数据库增量迁移（已有库升级时）
+新建库直接导入 `db/schema.sql` 即可；若从旧版本升级，按顺序执行未执行过的文件：
+- `db/migrations/001_profile_metrics.sql`
+- `db/migrations/002_workouts_exercises.sql`
+- `db/migrations/003_diet.sql`
+
+## 11. PWA 安装
+- iPhone Safari：分享 → 添加到主屏幕（如遇键盘不弹出，删除图标→清除网站数据→重新添加，或重启手机）。
+- Android Chrome：菜单 → 安装应用 / 添加到主屏幕。
