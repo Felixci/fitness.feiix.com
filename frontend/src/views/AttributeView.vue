@@ -44,24 +44,14 @@ const scheduleForm = reactive({
 })
 const planForm = reactive({
   today: null,
-  tomorrow: null,
 })
-const planDates = reactive({ today: '', tomorrow: '' })
+const planDates = reactive({ today: '' })
 const planOptions = ref({ chest: '胸', shoulder: '肩', back: '背', legs: '腿', rest: '休息' })
 const planWeek = ref(null)
-const muscleStatus = ref([])
+const todayCompleted = ref(false)
 const scheduleSaving = ref(false)
 const scheduleMessage = ref('')
 const scheduleError = ref('')
-
-const tomorrowRecoveryHint = computed(() => {
-  const plan = planForm.tomorrow
-  if (!plan || plan === 'rest') return ''
-  const info = muscleStatus.value.find((m) => m.value === plan)
-  if (!info || !info.recovering) return ''
-  const left = Math.max(0, 48 - (info.hours_since || 0))
-  return `${info.label}部肌群恢复中（距上次约 ${Math.round(info.hours_since)} 小时，还需约 ${Math.round(left)} 小时）`
-})
 
 function applySchedule(schedule) {
   if (!schedule) return
@@ -72,16 +62,14 @@ function applySchedule(schedule) {
 function applyPlan(data) {
   if (!data) return
   planForm.today = data.today?.plan ?? null
-  planForm.tomorrow = data.tomorrow?.plan ?? null
   planDates.today = data.today?.date || ''
-  planDates.tomorrow = data.tomorrow?.date || ''
+  todayCompleted.value = !!data.today?.completed
   if (data.options) planOptions.value = data.options
   planWeek.value = data.week || null
-  muscleStatus.value = data.muscle_status || []
 }
 
-function togglePlan(which, value) {
-  planForm[which] = planForm[which] === value ? null : value
+function togglePlan(value) {
+  planForm.today = planForm.today === value ? null : value
 }
 
 async function saveSchedule() {
@@ -95,10 +83,7 @@ async function saveSchedule() {
         workout_end: scheduleForm.workout_end,
       }),
       http.put('/api/plan.php', {
-        plans: [
-          { date: planDates.today, plan: planForm.today },
-          { date: planDates.tomorrow, plan: planForm.tomorrow },
-        ],
+        plans: [{ date: planDates.today, plan: planForm.today }],
       }),
     ])
     applySchedule(schedRes.data.schedule)
@@ -217,28 +202,20 @@ onMounted(async () => {
                 v-for="val in PLAN_ORDER"
                 :key="val"
                 type="button"
-                :class="['plan-chip', { active: planForm.today === val }]"
-                @click="togglePlan('today', val)"
+                :class="[
+                  'plan-chip',
+                  {
+                    active: planForm.today === val,
+                    done: todayCompleted && planForm.today === val,
+                  },
+                ]"
+                @click="togglePlan(val)"
               >
                 {{ planOptions[val] }}
+                <span v-if="todayCompleted && planForm.today === val" class="chip-check">✓</span>
               </button>
             </div>
           </div>
-          <div class="plan-row">
-            <span class="plan-label">明日计划</span>
-            <div class="plan-chips">
-              <button
-                v-for="val in PLAN_ORDER"
-                :key="val"
-                type="button"
-                :class="['plan-chip', { active: planForm.tomorrow === val }]"
-                @click="togglePlan('tomorrow', val)"
-              >
-                {{ planOptions[val] }}
-              </button>
-            </div>
-          </div>
-          <p v-if="tomorrowRecoveryHint" class="warn">{{ tomorrowRecoveryHint }}</p>
 
           <div v-if="planWeek" class="week-box">
             <div class="week-head">
@@ -477,19 +454,24 @@ onMounted(async () => {
 }
 
 .plan-chips {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
   gap: 8px;
-  flex-wrap: wrap;
 }
 
 .plan-chip {
-  min-width: 52px;
-  padding: 8px 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 4px;
   border-radius: 10px;
   border: 1px solid var(--card-border);
   background: var(--bg-soft);
   color: var(--muted);
   font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   cursor: pointer;
 }
 
@@ -498,6 +480,14 @@ onMounted(async () => {
   border-color: transparent;
   color: #fff;
   font-weight: 600;
+}
+
+.plan-chip.done {
+  box-shadow: 0 0 0 1px var(--teal) inset;
+}
+
+.chip-check {
+  font-size: 12px;
 }
 
 .week-box {

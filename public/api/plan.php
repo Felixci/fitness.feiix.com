@@ -16,8 +16,10 @@ function plan_response(PDO $pdo, int $uid): array
     $nowTs = time();
     $today = date('Y-m-d', $nowTs);
     $tomorrow = date('Y-m-d', strtotime('+1 day', $nowTs));
+    $todayPlan = plan_fetch_for_date($pdo, $uid, $today);
+    $todayCompleted = plan_day_done($pdo, $uid, $today, $todayPlan);
     return [
-        'today' => ['date' => $today, 'plan' => plan_fetch_for_date($pdo, $uid, $today)],
+        'today' => ['date' => $today, 'plan' => $todayPlan, 'completed' => $todayCompleted],
         'tomorrow' => ['date' => $tomorrow, 'plan' => plan_fetch_for_date($pdo, $uid, $tomorrow)],
         'options' => PLAN_VALUES,
         'week' => plan_week_progress($pdo, $uid, $nowTs),
