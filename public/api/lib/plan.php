@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/schedule.php';
+
 const PLAN_VALUES = [
     'chest' => '胸',
     'shoulder' => '肩',
@@ -42,6 +44,22 @@ function plan_fetch_map(PDO $pdo, int $uid, string $start, string $end): array
     return $map;
 }
 
+function plan_window_times(PDO $pdo, int $uid): array
+{
+    $stmt = $pdo->prepare('SELECT workout_start, workout_end FROM profiles WHERE user_id = ?');
+    $stmt->execute([$uid]);
+    $row = $stmt->fetch();
+    $start = (string)($row['workout_start'] ?? '09:00:00');
+    $end = (string)($row['workout_end'] ?? '09:50:00');
+    if ($start === '') {
+        $start = '09:00:00';
+    }
+    if ($end === '') {
+        $end = '09:50:00';
+    }
+    return [$start, $end];
+}
+
 function date_has_strength_muscle(PDO $pdo, int $uid, string $date, string $muscle): bool
 {
     $stmt = $pdo->prepare(
@@ -52,28 +70,48 @@ function date_has_strength_muscle(PDO $pdo, int $uid, string $date, string $musc
     return (int)$stmt->fetchColumn() > 0;
 }
 
-function date_has_any_workout(PDO $pdo, int $uid, string $date): bool
+function date_has_strength_muscle_in_window(PDO $pdo, int $uid, string $date, string $muscle, string $start, string $end): bool
 {
-    $stmt = $pdo->prepare('SELECT COUNT(*) FROM workouts WHERE user_id = ? AND DATE(performed_at) = ?');
-    $stmt->execute([$uid, $date]);
+    $stmt = $pdo->prepare(
+        "SELECT COUNT(*) FROM workouts
+         WHERE user_id = ? AND type = 'strength' AND DATE(performed_at) = ? AND muscle_group = ?
+           AND TIME(performed_at) >= ? AND TIME(performed_at) <= ?"
+    );
+    $stmt->execute([$uid, $date, $muscle, $start, $end]);
+    return (int)$stmt->fetchColumn() > 0;
+}
+
+function date_has_any_workout_in_window(PDO $pdo, int $uid, string $date, string $start, string $end): bool
+{
+    $stmt = $pdo->prepare(
+        'SELECT COUNT(*) FROM workouts
+         WHERE user_id = ? AND DATE(performed_at) = ?
+           AND TIME(performed_at) >= ? AND TIME(performed_at) <= ?'
+    );
+    $stmt->execute([$uid, $date, $start, $end]);
     return (int)$stmt->fetchColumn() > 0;
 }
 
 /**
- * 每日打勾判定：
- * - 计划=某部位：当天有该部位的力量训练 → true
+ * 每日打勾判定（GTA 风格：必须在健身时段内完成）：
+ * - 仅限周一~周五训练日
+ * - 计划=某部位：当天时段内有该部位的力量训练 → true
  * - 计划=休息：false（不要求训练、不打勾）
- * - 无计划：兜底：当天任意训练 → true
+ * - 无计划：兜底：当天时段内任意训练 → true
  */
 function plan_day_done(PDO $pdo, int $uid, string $date, ?string $planValue): bool
 {
+    if (!is_training_day(DEFAULT_WORKOUT_DAYS, $date)) {
+        return false;
+    }
+    [$start, $end] = plan_window_times($pdo, $uid);
     if ($planValue === null) {
-        return date_has_any_workout($pdo, $uid, $date);
+        return date_has_any_workout_in_window($pdo, $uid, $date, $start, $end);
     }
     if ($planValue === 'rest') {
         return false;
     }
-    return date_has_strength_muscle($pdo, $uid, $date, $planValue);
+    return date_has_strength_muscle_in_window($pdo, $uid, $date, $planValue, $start, $end);
 }
 
 /**
@@ -87,11 +125,13 @@ function plan_week_progress(PDO $pdo, int $uid, int $nowTs): array
     $labels = ['一', '二', '三', '四', '五'];
     $days = [];
     $completedCount = 0;
+    [$winStart, $winEnd] = plan_window_times($pdo, $uid);
 
     for ($i = 0; $i < 5; $i++) {
         $date = date('Y-m-d', strtotime($weekStart . ' +' . $i . ' day'));
         $plan = $plans[$date] ?? null;
-        $done = $plan !== null && $plan !== 'rest' && date_has_strength_muscle($pdo, $uid, $date, $plan);
+        $done = $plan !== null && $plan !== 'rest'
+            && date_has_strength_muscle_in_window($pdo, $uid, $date, $plan, $winStart, $winEnd);
         if ($done) {
             $completedCount++;
         }
@@ -138,6 +178,7 @@ function settle_weekly_penalties(PDO $pdo, int $uid, ?int $nowTs = null): void
 
     $week = $firstWeek;
     $guard = 0;
+    [$winStart, $winEnd] = plan_window_times($pdo, $uid);
     while ($week <= $lastCompleteWeek && $guard < 520) {
         $guard++;
         $stmt = $pdo->prepare('SELECT id FROM weekly_penalties WHERE user_id = ? AND week_start = ?');
@@ -158,7 +199,8 @@ function settle_weekly_penalties(PDO $pdo, int $uid, ?int $nowTs = null): void
             if ($plan !== null) {
                 $hasWeekdayPlan = true;
             }
-            if ($plan !== null && $plan !== 'rest' && date_has_strength_muscle($pdo, $uid, $date, $plan)) {
+            if ($plan !== null && $plan !== 'rest'
+                && date_has_strength_muscle_in_window($pdo, $uid, $date, $plan, $winStart, $winEnd)) {
                 $completed++;
             }
         }

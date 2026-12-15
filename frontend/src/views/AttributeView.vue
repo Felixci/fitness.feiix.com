@@ -249,8 +249,9 @@ onMounted(async () => {
           </div>
 
           <p class="note">
-            工作日每周需完成 ≥4 天（最多休 1 天），周末不要求。未达标每周一结算：每少 1 天力量 XP
-            −5%（上限 20%）。时段内训练 XP ×1.2。
+            须在健身时段内完成今日计划部位的力量训练才打勾（时段内 XP ×1.2）。工作日每周需完成
+            ≥4 天（最多休 1 天），周末不要求。未达标每周一结算：每少 1 天力量 XP −5%（上限
+            20%）。
           </p>
           <p v-if="scheduleError" class="error">{{ scheduleError }}</p>
           <p v-if="scheduleMessage" class="success">{{ scheduleMessage }}</p>

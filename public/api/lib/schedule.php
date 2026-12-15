@@ -60,9 +60,10 @@ function find_training_date(array $days, string $fromDate, int $direction, bool 
 }
 
 /**
- * 纯函数：根据训练日/时段/是否完成/当前时间，计算进度条状态。
- * 进度口径：向下一次健身时段的开始推进（满条 = 时段到了）；
- * 时段内未完成保持满条；当天任意训练后 completed（满条 + ✓）。
+ * 纯函数：健身时段进度条（GTA 风格）。
+ * - 时段开放中（未完成）：条 = 剩余时间比例（开始时 100% → 结束时 0%）
+ * - 当天在时段内完成计划：completed 满条 + ✓（保持到当天结束）
+ * - 时段外 / 休息日：冷却状态，条为空
  */
 function workout_window_state(array $days, string $startStr, string $endStr, bool $completed, int $nowTs): array
 {
@@ -82,35 +83,12 @@ function workout_window_state(array $days, string $startStr, string $endStr, boo
     if ($completed) {
         $status = 'completed';
         $progress = 100.0;
-    } elseif ($trainingToday && $nowTs < $todayStart) {
-        $status = 'upcoming';
-        $prevDate = find_training_date($days, $today, -1, false);
-        $cycleStart = $prevDate ? strtotime($prevDate . ' ' . $endStr) : $todayStart - 86400;
-        $cycleEnd = $todayStart;
-        $progress = $cycleEnd > $cycleStart
-            ? (($nowTs - $cycleStart) / ($cycleEnd - $cycleStart)) * 100
-            : 100.0;
-    } elseif ($trainingToday && $nowTs <= $todayEnd) {
-        // 时段开放中但还没练：保持满条（时段到了）
+    } elseif ($trainingToday && $nowTs >= $todayStart && $nowTs <= $todayEnd) {
         $status = 'ongoing';
-        $progress = 100.0;
-    } elseif ($trainingToday) {
-        $status = 'missed';
-        $nextDate = find_training_date($days, $today, 1, false);
-        $cycleStart = $todayEnd;
-        $cycleEnd = $nextDate ? strtotime($nextDate . ' ' . $startStr) : $todayEnd + 86400;
-        $progress = $cycleEnd > $cycleStart
-            ? (($nowTs - $cycleStart) / ($cycleEnd - $cycleStart)) * 100
-            : 0.0;
+        $progress = (($todayEnd - $nowTs) / max(1, $todayEnd - $todayStart)) * 100;
     } else {
-        $status = 'rest';
-        $nextDate = find_training_date($days, $today, 1, true);
-        $prevDate = find_training_date($days, $today, -1, false);
-        $cycleEnd = $nextDate ? strtotime($nextDate . ' ' . $startStr) : $nowTs + 86400;
-        $cycleStart = $prevDate ? strtotime($prevDate . ' ' . $endStr) : $cycleEnd - 86400;
-        $progress = $cycleEnd > $cycleStart
-            ? (($nowTs - $cycleStart) / ($cycleEnd - $cycleStart)) * 100
-            : 0.0;
+        $status = $trainingToday ? 'cooldown' : 'rest';
+        $progress = 0.0;
     }
 
     return [
