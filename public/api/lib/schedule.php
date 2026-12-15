@@ -61,8 +61,8 @@ function find_training_date(array $days, string $fromDate, int $direction, bool 
 
 /**
  * 纯函数：根据训练日/时段/是否完成/当前时间，计算进度条状态。
- * 周期口径：上一个训练时段结束 → 下一个训练时段开始；
- * 时段内：已过时间 ÷ 时段长度；当天时段内完成训练 → completed 100%。
+ * 进度口径：向下一次健身时段的开始推进（满条 = 时段到了）；
+ * 时段内未完成保持满条；当天任意训练后 completed（满条 + ✓）。
  */
 function workout_window_state(array $days, string $startStr, string $endStr, bool $completed, int $nowTs): array
 {
@@ -79,7 +79,7 @@ function workout_window_state(array $days, string $startStr, string $endStr, boo
     $clamp = static fn(float $v): int => (int)round(max(0.0, min(100.0, $v)));
     $progress = 0.0;
 
-    if ($trainingToday && $completed) {
+    if ($completed) {
         $status = 'completed';
         $progress = 100.0;
     } elseif ($trainingToday && $nowTs < $todayStart) {
@@ -91,8 +91,9 @@ function workout_window_state(array $days, string $startStr, string $endStr, boo
             ? (($nowTs - $cycleStart) / ($cycleEnd - $cycleStart)) * 100
             : 100.0;
     } elseif ($trainingToday && $nowTs <= $todayEnd) {
+        // 时段开放中但还没练：保持满条（时段到了）
         $status = 'ongoing';
-        $progress = (($nowTs - $todayStart) / max(1, $todayEnd - $todayStart)) * 100;
+        $progress = 100.0;
     } elseif ($trainingToday) {
         $status = 'missed';
         $nextDate = find_training_date($days, $today, 1, false);
@@ -137,18 +138,11 @@ function compute_workout_window(PDO $pdo, int $uid, array $profile, ?int $nowTs 
     }
 
     $today = date('Y-m-d', $nowTs);
-    $trainingToday = is_training_day($days, $today);
 
-    $completed = false;
-    if ($trainingToday) {
-        $stmt = $pdo->prepare(
-            'SELECT COUNT(*) FROM workouts
-             WHERE user_id = ? AND DATE(performed_at) = ?
-               AND TIME(performed_at) >= ? AND TIME(performed_at) <= ?'
-        );
-        $stmt->execute([$uid, $today, $startStr, $endStr]);
-        $completed = (int)$stmt->fetchColumn() > 0;
-    }
+    // 完成判定：当天有任意训练记录即算打勾（不限时段/类型）
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM workouts WHERE user_id = ? AND DATE(performed_at) = ?');
+    $stmt->execute([$uid, $today]);
+    $completed = (int)$stmt->fetchColumn() > 0;
 
     return workout_window_state($days, $startStr, $endStr, $completed, $nowTs);
 }
