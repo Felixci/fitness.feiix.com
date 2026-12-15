@@ -328,6 +328,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
 }
 
 .stat span {

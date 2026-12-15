@@ -409,9 +409,9 @@ onMounted(async () => {
           <div class="slot-list">
             <div v-for="s in slots" :key="s.slot" class="slot-row">
               <span class="slot-label">{{ s.label }}</span>
-              <input v-model="s.name" type="text" maxlength="64" placeholder="大概吃什么" />
-              <input v-model="s.kcal" type="number" min="0" max="5000" placeholder="kcal" />
-              <input v-model="s.protein_g" type="number" min="0" max="300" step="0.1" placeholder="蛋白g" />
+              <input class="slot-name" v-model="s.name" type="text" maxlength="64" placeholder="大概吃什么" />
+              <input class="slot-kcal" v-model="s.kcal" type="number" min="0" max="5000" placeholder="kcal" />
+              <input class="slot-protein" v-model="s.protein_g" type="number" min="0" max="300" step="0.1" placeholder="蛋白g" />
             </div>
           </div>
 
@@ -658,6 +658,11 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 7px;
+  min-width: 0;
+}
+
+.row > * {
+  min-width: 0;
 }
 
 .field span {
@@ -672,7 +677,7 @@ onMounted(async () => {
   border-radius: 10px;
   padding: 10px 12px;
   color: var(--text);
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
   width: 100%;
 }
@@ -691,14 +696,30 @@ onMounted(async () => {
 
 .slot-row {
   display: grid;
-  grid-template-columns: 44px 1fr 74px 74px;
+  grid-template-columns: 44px 1fr 1fr;
+  grid-template-areas:
+    'label name name'
+    'label kcal protein';
   gap: 8px;
   align-items: center;
 }
 
 .slot-label {
+  grid-area: label;
   font-size: 13px;
   color: var(--muted);
+}
+
+.slot-name {
+  grid-area: name;
+}
+
+.slot-kcal {
+  grid-area: kcal;
+}
+
+.slot-protein {
+  grid-area: protein;
 }
 
 .slot-row input {
@@ -707,9 +728,10 @@ onMounted(async () => {
   border-radius: 10px;
   padding: 9px 10px;
   color: var(--text);
-  font-size: 13px;
+  font-size: 16px;
   outline: none;
   width: 100%;
+  min-width: 0;
 }
 
 .slot-row input:focus {
@@ -746,6 +768,11 @@ onMounted(async () => {
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
     gap: 24px;
     align-items: start;
+  }
+
+  .slot-row {
+    grid-template-columns: 44px 1fr 74px 74px;
+    grid-template-areas: 'label name kcal protein';
   }
 }
 </style>

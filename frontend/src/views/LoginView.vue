@@ -92,13 +92,13 @@ async function submit() {
 <style scoped>
 .auth-page {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
-  align-items: center;
-  justify-content: center;
   padding: 24px;
 }
 
 .auth-card {
+  margin: auto;
   width: 100%;
   max-width: 420px;
   background: var(--card);
@@ -188,7 +188,7 @@ async function submit() {
   border-radius: 12px;
   padding: 13px 14px;
   color: var(--text);
-  font-size: 15px;
+  font-size: 16px;
   outline: none;
   transition: border-color 0.2s ease;
 }

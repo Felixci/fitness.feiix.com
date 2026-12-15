@@ -315,6 +315,11 @@ onMounted(async () => {
   flex-direction: column;
   gap: 7px;
   margin-bottom: 12px;
+  min-width: 0;
+}
+
+.row > * {
+  min-width: 0;
 }
 
 .row .field {
@@ -332,7 +337,7 @@ onMounted(async () => {
   border-radius: 10px;
   padding: 11px 12px;
   color: var(--text);
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
   width: 100%;
 }

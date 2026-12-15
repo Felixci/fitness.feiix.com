@@ -259,6 +259,11 @@ async function save() {
   display: flex;
   flex-direction: column;
   gap: 7px;
+  min-width: 0;
+}
+
+.row > * {
+  min-width: 0;
 }
 
 .field span {
@@ -273,7 +278,7 @@ async function save() {
   border-radius: 10px;
   padding: 11px 12px;
   color: var(--text);
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
   width: 100%;
 }

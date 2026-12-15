@@ -135,6 +135,7 @@ onMounted(load)
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-wrap: wrap;
   margin-bottom: 20px;
 }
 
@@ -202,6 +203,7 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
 }
 
 .summary-card span {

@@ -223,8 +223,9 @@ async function doLogout() {
 
 .dash-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 28px;
 }
 
@@ -244,6 +245,8 @@ async function doLogout() {
   gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;
+  flex: 1;
+  min-width: 0;
 }
 
 .ghost,
@@ -445,6 +448,18 @@ async function doLogout() {
 .metric-value {
   font-size: 17px;
   font-weight: 600;
+}
+
+@media (max-width: 430px) {
+  .ghost,
+  .logout {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+
+  .dash-header h1 {
+    font-size: 20px;
+  }
 }
 
 @media (min-width: 900px) {
