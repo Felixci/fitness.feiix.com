@@ -74,6 +74,7 @@ async function doLogout() {
       <div class="actions">
         <router-link class="ghost" :to="{ name: 'train' }">训练</router-link>
         <router-link class="ghost" :to="{ name: 'diet' }">饮食</router-link>
+        <router-link class="ghost" :to="{ name: 'stats' }">统计</router-link>
         <router-link class="ghost" :to="{ name: 'profile' }">资料</router-link>
         <button class="logout" type="button" @click="doLogout">退出</button>
       </div>
@@ -221,6 +222,8 @@ async function doLogout() {
 .actions {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .ghost,

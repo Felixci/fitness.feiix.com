@@ -99,6 +99,7 @@
 - GET/PUT /api/diet-profile.php
 - GET/POST/DELETE /api/meals.php
 - GET/POST/DELETE /api/body-metrics.php
+- GET /api/stats.php
 
 ## 6. 前端
 
@@ -202,3 +203,8 @@
 - 体脂率优先用最近 30 天内的实测值，否则用 Deurenberg 估算；返回 `body_fat_source`（measured / estimated）。
 - 删除最新记录后，体重回退到剩余最新记录；全部删除则保留资料里最后一次值。
 - 首页今日概览训练显示「N 次 · X 分钟」（力量不记时长）。
+
+### 10.8 趋势统计（阶段 3a）
+- `GET /api/stats.php?days=7|30|90` 返回逐日序列：体重/体脂、摄入（明细/画像估算）、每日 TDEE、热量平衡、训练次数/分钟/消耗/XP，以及区间汇总。
+- 前端 `/stats` 手写 SVG 图表：体重折线图、热量平衡柱状图（正过剩/负赤字）、每日训练消耗柱状图；7/30/90 天切换。
+- 无数据库改动，均为只读查询。
