@@ -162,6 +162,8 @@ function cardio_xp(int $minutes, string $intensity): float
     return $minutes * $factor;
 }
 
+const SESSION_GAP_HOURS = 3;
+
 function recovery_multiplier_strength(PDO $pdo, int $uid, string $muscleGroup): array
 {
     $stmt = $pdo->prepare(
@@ -171,9 +173,13 @@ function recovery_multiplier_strength(PDO $pdo, int $uid, string $muscleGroup): 
     $stmt->execute([$uid, $muscleGroup]);
     $last = $stmt->fetchColumn();
     if (!$last) {
-        return ['multiplier' => 1.0, 'hours_since' => null];
+        return ['multiplier' => 1.0, 'hours_since' => null, 'same_session' => false];
     }
     $hours = (time() - strtotime((string)$last)) / 3600;
+    // 同一训练课（3 小时内）连续记多个动作，不触发恢复折扣
+    if ($hours < SESSION_GAP_HOURS) {
+        return ['multiplier' => 1.0, 'hours_since' => round($hours, 1), 'same_session' => true];
+    }
     if ($hours < 24) {
         $m = 0.5;
     } elseif ($hours < 48) {
@@ -181,7 +187,7 @@ function recovery_multiplier_strength(PDO $pdo, int $uid, string $muscleGroup): 
     } else {
         $m = 1.0;
     }
-    return ['multiplier' => $m, 'hours_since' => round($hours, 1)];
+    return ['multiplier' => $m, 'hours_since' => round($hours, 1), 'same_session' => false];
 }
 
 function recovery_multiplier_cardio(PDO $pdo, int $uid, string $intensity): array

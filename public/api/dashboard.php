@@ -25,6 +25,22 @@ if (!$profile) {
 $metrics = build_metrics($profile, latest_measured_body_fat($pdo, $uid));
 $attributes = attributes_progress($pdo, $uid);
 
+// 属性卡恢复冷却条：仅力量卡显示（48 小时完全恢复）
+foreach ($attributes as &$attr) {
+    if ($attr['type'] !== 'strength') {
+        $attr['recovery_progress'] = null;
+        continue;
+    }
+    $lastStrengthAt = last_workout_at($pdo, $uid, 'strength');
+    if ($lastStrengthAt === null) {
+        $attr['recovery_progress'] = 100;
+        continue;
+    }
+    $hours = (time() - $lastStrengthAt) / 3600;
+    $attr['recovery_progress'] = (int)round(max(0.0, min(100.0, ($hours / 48.0) * 100.0)));
+}
+unset($attr);
+
 $strengthLevel = 1;
 foreach ($attributes as $attr) {
     if ($attr['type'] === 'strength') {

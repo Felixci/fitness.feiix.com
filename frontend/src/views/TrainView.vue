@@ -119,23 +119,24 @@ function hoursSince(value) {
 const recoveryInfo = computed(() => {
   if (tab.value === 'strength') {
     const ex = selectedExercise.value
-    if (!ex) return { multiplier: 1, hours: null }
+    if (!ex) return { multiplier: 1, hours: null, same_session: false }
     const last = history.value.find(
       (w) => w.type === 'strength' && w.muscle_group === ex.muscle_group
     )
-    if (!last) return { multiplier: 1, hours: null }
+    if (!last) return { multiplier: 1, hours: null, same_session: false }
     const h = hoursSince(last.performed_at)
+    if (h < 3) return { multiplier: 1, hours: h, same_session: true }
     const multiplier = h < 24 ? 0.5 : h < 48 ? 0.75 : 1
-    return { multiplier, hours: h }
+    return { multiplier, hours: h, same_session: false }
   }
   if (tab.value === 'cardio' && form.intensity === 'high') {
     const last = history.value.find((w) => w.type === 'cardio' && w.intensity === 'high')
-    if (!last) return { multiplier: 1, hours: null }
+    if (!last) return { multiplier: 1, hours: null, same_session: false }
     const h = hoursSince(last.performed_at)
     const multiplier = h < 24 ? 0.5 : h < 48 ? 0.75 : 1
-    return { multiplier, hours: h }
+    return { multiplier, hours: h, same_session: false }
   }
-  return { multiplier: 1, hours: null }
+  return { multiplier: 1, hours: null, same_session: false }
 })
 
 const windowMult = computed(() => {
@@ -396,6 +397,9 @@ onMounted(async () => {
           <p v-if="recoveryInfo.multiplier < 1" class="warn">
             该肌群恢复中（距上次 {{ Math.round(recoveryInfo.hours) }} 小时），XP 打折；卡路里照常记录。
           </p>
+          <p v-else-if="recoveryInfo.same_session" class="note">
+            同一次训练课（3 小时内）连续记录，本次不计恢复折扣。
+          </p>
           <p class="note">
             今日该属性已得 {{ 120 - dailyRemaining }} / 120 XP。消耗为估算值。
           </p>
@@ -416,6 +420,7 @@ onMounted(async () => {
           <p v-if="result.result.recovery_multiplier < 1" class="warn">
             恢复中 ×{{ result.result.recovery_multiplier }}，本次 XP 已打折
           </p>
+          <p v-else-if="result.result.same_session" class="result-sub">同一训练课内，不计恢复折扣</p>
         </div>
 
         <section class="card custom-card">

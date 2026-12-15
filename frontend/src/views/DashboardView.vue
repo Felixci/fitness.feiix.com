@@ -97,20 +97,31 @@ async function doLogout() {
               class="stat-card"
               :to="{ name: 'attr', params: { type: s.type } }"
             >
-              <div class="stat-info">
-                <span class="stat-name" :style="{ color: s.color }">{{ s.name }}</span>
-                <span class="stat-level">等级 {{ s.level }}/4</span>
+              <div class="stat-main">
+                <div class="stat-info">
+                  <span class="stat-name" :style="{ color: s.color }">{{ s.name }}</span>
+                  <span class="stat-level">等级 {{ s.level }}/4</span>
+                </div>
+                <div
+                  class="ring"
+                  :title="`${s.effective_xp}${s.next_threshold ? ' / ' + s.next_threshold : ' · 满级'} XP`"
+                  :style="{
+                    background: `conic-gradient(${s.color} ${s.progress}%, #2a2a35 0)`,
+                  }"
+                >
+                  <div class="ring-inner" :style="{ color: s.color }">{{ s.icon }}</div>
+                </div>
+                <span class="stat-arrow">›</span>
               </div>
-              <div
-                class="ring"
-                :title="`${s.effective_xp}${s.next_threshold ? ' / ' + s.next_threshold : ' · 满级'} XP`"
-                :style="{
-                  background: `conic-gradient(${s.color} ${s.progress}%, #2a2a35 0)`,
-                }"
-              >
-                <div class="ring-inner" :style="{ color: s.color }">{{ s.icon }}</div>
+              <div v-if="s.recovery_progress !== null" class="recovery-row">
+                <span class="hourglass">⏳</span>
+                <div class="recovery-bar">
+                  <div
+                    class="recovery-fill"
+                    :style="{ width: s.recovery_progress + '%', background: s.color }"
+                  ></div>
+                </div>
               </div>
-              <span class="stat-arrow">›</span>
             </router-link>
           </div>
         </section>
@@ -289,8 +300,8 @@ async function doLogout() {
 
 .stat-card {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 12px;
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: var(--radius);
@@ -300,8 +311,42 @@ async function doLogout() {
   cursor: pointer;
 }
 
+.stat-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .stat-card:hover {
   border-color: rgba(255, 255, 255, 0.18);
+}
+
+.recovery-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--bg-soft);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+
+.hourglass {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.recovery-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: #2a2a35;
+  overflow: hidden;
+}
+
+.recovery-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
 }
 
 .stat-arrow {

@@ -240,6 +240,7 @@ if ($method === 'POST') {
             'window_multiplier' => $windowMult,
             'recovery_multiplier' => $recovery['multiplier'],
             'hours_since_same_muscle' => $recovery['hours_since'],
+            'same_session' => !empty($recovery['same_session']),
             'daily_cap_remaining_before' => $capRemaining,
             'xp_awarded' => $awarded,
             'level_before' => $levelBefore,
