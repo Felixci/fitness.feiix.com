@@ -124,10 +124,10 @@ function workout_window_state(array $days, string $startStr, string $endStr, boo
     ];
 }
 
-function compute_workout_window(PDO $pdo, int $uid, array $profile, ?int $nowTs = null): array
+function compute_workout_window(PDO $pdo, int $uid, array $profile, ?bool $completedOverride = null, ?int $nowTs = null): array
 {
     $nowTs = $nowTs ?? time();
-    $days = parse_workout_days(isset($profile['workout_days']) ? (string)$profile['workout_days'] : null);
+    $days = DEFAULT_WORKOUT_DAYS; // 每周规则固定：周一~周五
     $startStr = (string)($profile['workout_start'] ?? '09:00:00');
     $endStr = (string)($profile['workout_end'] ?? '09:50:00');
     if ($startStr === '') {
@@ -137,12 +137,13 @@ function compute_workout_window(PDO $pdo, int $uid, array $profile, ?int $nowTs 
         $endStr = '09:50:00';
     }
 
-    $today = date('Y-m-d', $nowTs);
-
-    // 完成判定：当天有任意训练记录即算打勾（不限时段/类型）
-    $stmt = $pdo->prepare('SELECT COUNT(*) FROM workouts WHERE user_id = ? AND DATE(performed_at) = ?');
-    $stmt->execute([$uid, $today]);
-    $completed = (int)$stmt->fetchColumn() > 0;
+    if ($completedOverride !== null) {
+        $completed = $completedOverride;
+    } else {
+        $stmt = $pdo->prepare('SELECT COUNT(*) FROM workouts WHERE user_id = ? AND DATE(performed_at) = ?');
+        $stmt->execute([$uid, date('Y-m-d', $nowTs)]);
+        $completed = (int)$stmt->fetchColumn() > 0;
+    }
 
     return workout_window_state($days, $startStr, $endStr, $completed, $nowTs);
 }

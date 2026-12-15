@@ -36,44 +36,52 @@ const error = ref('')
 const attr = computed(() => data.value?.attribute || null)
 const stats = computed(() => data.value?.stats || {})
 
-const WEEKDAYS = [
-  { v: 1, label: '一' },
-  { v: 2, label: '二' },
-  { v: 3, label: '三' },
-  { v: 4, label: '四' },
-  { v: 5, label: '五' },
-  { v: 6, label: '六' },
-  { v: 7, label: '日' },
-]
+const PLAN_ORDER = ['chest', 'shoulder', 'back', 'legs', 'rest']
 
 const scheduleForm = reactive({
   workout_start: '09:00',
   workout_end: '09:50',
-  workout_days: [1, 2, 3, 4, 5],
 })
+const planForm = reactive({
+  today: null,
+  tomorrow: null,
+})
+const planDates = reactive({ today: '', tomorrow: '' })
+const planOptions = ref({ chest: '胸', shoulder: '肩', back: '背', legs: '腿', rest: '休息' })
+const planWeek = ref(null)
+const muscleStatus = ref([])
 const scheduleSaving = ref(false)
 const scheduleMessage = ref('')
 const scheduleError = ref('')
+
+const tomorrowRecoveryHint = computed(() => {
+  const plan = planForm.tomorrow
+  if (!plan || plan === 'rest') return ''
+  const info = muscleStatus.value.find((m) => m.value === plan)
+  if (!info || !info.recovering) return ''
+  const left = Math.max(0, 48 - (info.hours_since || 0))
+  return `${info.label}部肌群恢复中（距上次约 ${Math.round(info.hours_since)} 小时，还需约 ${Math.round(left)} 小时）`
+})
 
 function applySchedule(schedule) {
   if (!schedule) return
   scheduleForm.workout_start = schedule.workout_start || '09:00'
   scheduleForm.workout_end = schedule.workout_end || '09:50'
-  scheduleForm.workout_days =
-    Array.isArray(schedule.workout_days) && schedule.workout_days.length
-      ? schedule.workout_days.map(Number)
-      : [1, 2, 3, 4, 5]
 }
 
-function toggleDay(v) {
-  const idx = scheduleForm.workout_days.indexOf(v)
-  if (idx >= 0) {
-    if (scheduleForm.workout_days.length <= 1) return
-    scheduleForm.workout_days.splice(idx, 1)
-  } else {
-    scheduleForm.workout_days.push(v)
-    scheduleForm.workout_days.sort((a, b) => a - b)
-  }
+function applyPlan(data) {
+  if (!data) return
+  planForm.today = data.today?.plan ?? null
+  planForm.tomorrow = data.tomorrow?.plan ?? null
+  planDates.today = data.today?.date || ''
+  planDates.tomorrow = data.tomorrow?.date || ''
+  if (data.options) planOptions.value = data.options
+  planWeek.value = data.week || null
+  muscleStatus.value = data.muscle_status || []
+}
+
+function togglePlan(which, value) {
+  planForm[which] = planForm[which] === value ? null : value
 }
 
 async function saveSchedule() {
@@ -81,12 +89,20 @@ async function saveSchedule() {
   scheduleMessage.value = ''
   scheduleSaving.value = true
   try {
-    const { data } = await http.put('/api/schedule.php', {
-      workout_start: scheduleForm.workout_start,
-      workout_end: scheduleForm.workout_end,
-      workout_days: scheduleForm.workout_days,
-    })
-    applySchedule(data.schedule)
+    const [schedRes, planRes] = await Promise.all([
+      http.put('/api/schedule.php', {
+        workout_start: scheduleForm.workout_start,
+        workout_end: scheduleForm.workout_end,
+      }),
+      http.put('/api/plan.php', {
+        plans: [
+          { date: planDates.today, plan: planForm.today },
+          { date: planDates.tomorrow, plan: planForm.tomorrow },
+        ],
+      }),
+    ])
+    applySchedule(schedRes.data.schedule)
+    applyPlan(planRes.data)
     scheduleMessage.value = '已保存'
   } catch (e) {
     scheduleError.value = e?.response?.data?.error || '保存失败'
@@ -113,11 +129,15 @@ onMounted(async () => {
     const reqs = [http.get(`/api/attribute.php?type=${type.value}`)]
     if (type.value === 'strength') {
       reqs.push(http.get('/api/schedule.php'))
+      reqs.push(http.get('/api/plan.php'))
     }
     const results = await Promise.all(reqs)
     data.value = results[0].data
     if (results[1]) {
       applySchedule(results[1].data.schedule)
+    }
+    if (results[2]) {
+      applyPlan(results[2].data)
     }
   } catch (e) {
     error.value = e?.response?.data?.error || '加载失败，请刷新重试'
@@ -190,22 +210,60 @@ onMounted(async () => {
               <input v-model="scheduleForm.workout_end" type="time" />
             </label>
           </div>
-          <div class="days-row">
-            <span class="days-label">训练日</span>
-            <div class="day-chips">
+          <div class="plan-row">
+            <span class="plan-label">今日计划</span>
+            <div class="plan-chips">
               <button
-                v-for="d in WEEKDAYS"
-                :key="d.v"
+                v-for="val in PLAN_ORDER"
+                :key="val"
                 type="button"
-                :class="['day-chip', { active: scheduleForm.workout_days.includes(d.v) }]"
-                @click="toggleDay(d.v)"
+                :class="['plan-chip', { active: planForm.today === val }]"
+                @click="togglePlan('today', val)"
               >
-                {{ d.label }}
+                {{ planOptions[val] }}
               </button>
             </div>
           </div>
+          <div class="plan-row">
+            <span class="plan-label">明日计划</span>
+            <div class="plan-chips">
+              <button
+                v-for="val in PLAN_ORDER"
+                :key="val"
+                type="button"
+                :class="['plan-chip', { active: planForm.tomorrow === val }]"
+                @click="togglePlan('tomorrow', val)"
+              >
+                {{ planOptions[val] }}
+              </button>
+            </div>
+          </div>
+          <p v-if="tomorrowRecoveryHint" class="warn">{{ tomorrowRecoveryHint }}</p>
+
+          <div v-if="planWeek" class="week-box">
+            <div class="week-head">
+              <span>本周工作日</span>
+              <strong :class="{ low: planWeek.completed_count < planWeek.target }">
+                {{ planWeek.completed_count }} / {{ planWeek.target }}
+              </strong>
+            </div>
+            <div class="week-days">
+              <div
+                v-for="d in planWeek.days"
+                :key="d.date"
+                :class="['week-day', { done: d.completed, today: d.is_today }]"
+              >
+                <span class="wd-label">{{ d.label }}</span>
+                <span class="wd-mark">
+                  {{ d.completed ? '✓' : d.is_rest ? '休' : d.plan ? planOptions[d.plan] : '·' }}
+                </span>
+              </div>
+            </div>
+          </div>
+
           <p class="note">
-            默认周一至周五；工作日每周可休 1 天（≥4 天达标），周末不要求。时段内训练 XP ×1.2。
+            工作日每周需完成 ≥4 天（最多休 1 天），周末不要求。未达标每周一结算：每少 1 天力量 XP
+            −5%（上限 20%）。时段内训练 XP ×1.2。
           </p>
           <p v-if="scheduleError" class="error">{{ scheduleError }}</p>
           <p v-if="scheduleMessage" class="success">{{ scheduleMessage }}</p>
@@ -406,42 +464,101 @@ onMounted(async () => {
   border-color: var(--pink);
 }
 
-.days-row {
+.plan-row {
   display: flex;
   flex-direction: column;
   gap: 8px;
   margin-bottom: 12px;
 }
 
-.days-label {
+.plan-label {
   font-size: 12px;
   color: var(--muted);
 }
 
-.day-chips {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
-  width: 100%;
+.plan-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-.day-chip {
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 50%;
+.plan-chip {
+  min-width: 52px;
+  padding: 8px 10px;
+  border-radius: 10px;
   border: 1px solid var(--card-border);
   background: var(--bg-soft);
   color: var(--muted);
   font-size: 13px;
-  line-height: 1;
-  padding: 0;
   cursor: pointer;
 }
 
-.day-chip.active {
+.plan-chip.active {
   background: linear-gradient(135deg, var(--pink), var(--purple));
   border-color: transparent;
   color: #fff;
+  font-weight: 600;
+}
+
+.week-box {
+  background: var(--bg-soft);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.week-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.week-head strong {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.week-head strong.low {
+  color: #f0b45a;
+}
+
+.week-days {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.week-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid transparent;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.week-day.today {
+  border-color: var(--card-border);
+}
+
+.week-day.done {
+  color: var(--teal);
+}
+
+.wd-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.wd-mark {
+  font-size: 14px;
   font-weight: 600;
 }
 

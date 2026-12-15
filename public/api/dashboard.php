@@ -7,6 +7,7 @@ require __DIR__ . '/lib/gamification.php';
 require __DIR__ . '/lib/diet.php';
 require __DIR__ . '/lib/body.php';
 require __DIR__ . '/lib/schedule.php';
+require __DIR__ . '/lib/plan.php';
 
 require_method('GET');
 
@@ -22,6 +23,8 @@ if (!$profile) {
     $stmt->execute([$uid]);
     $profile = $stmt->fetch();
 }
+
+settle_weekly_penalties($pdo, $uid);
 
 $metrics = build_metrics($profile, latest_measured_body_fat($pdo, $uid));
 $attributes = attributes_progress($pdo, $uid);
@@ -55,7 +58,9 @@ $bodyType = body_type_label($muscleLevel, $metrics['fat_level']);
 $lastAny = last_workout_at($pdo, $uid);
 $status = activity_status($lastAny);
 
-$workoutWindow = compute_workout_window($pdo, $uid, $profile);
+$todayPlan = plan_fetch_for_date($pdo, $uid, date('Y-m-d'));
+$completedToday = plan_day_done($pdo, $uid, date('Y-m-d'), $todayPlan);
+$workoutWindow = compute_workout_window($pdo, $uid, $profile, $completedToday);
 
 // 连续打卡（标准口径：当天有任意训练即打卡）
 $stmt = $pdo->prepare(

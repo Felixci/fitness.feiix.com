@@ -1,0 +1,218 @@
+<?php
+declare(strict_types=1);
+
+const PLAN_VALUES = [
+    'chest' => '胸',
+    'shoulder' => '肩',
+    'back' => '背',
+    'legs' => '腿',
+    'rest' => '休息',
+];
+
+const PLAN_MUSCLE_VALUES = ['chest', 'shoulder', 'back', 'legs'];
+const WEEKLY_TARGET_DAYS = 4;
+const PENALTY_PER_DAY_PCT = 5;
+const PENALTY_MAX_PCT = 20;
+
+function week_start_date(int $ts): string
+{
+    $n = (int)date('N', $ts); // 1=周一
+    $dayStart = strtotime(date('Y-m-d', $ts));
+    return date('Y-m-d', strtotime('-' . ($n - 1) . ' day', $dayStart));
+}
+
+function plan_fetch_for_date(PDO $pdo, int $uid, string $date): ?string
+{
+    $stmt = $pdo->prepare('SELECT plan_value FROM workout_plans WHERE user_id = ? AND plan_date = ?');
+    $stmt->execute([$uid, $date]);
+    $value = $stmt->fetchColumn();
+    return ($value === false || $value === null) ? null : (string)$value;
+}
+
+function plan_fetch_map(PDO $pdo, int $uid, string $start, string $end): array
+{
+    $stmt = $pdo->prepare(
+        'SELECT plan_date, plan_value FROM workout_plans WHERE user_id = ? AND plan_date BETWEEN ? AND ?'
+    );
+    $stmt->execute([$uid, $start, $end]);
+    $map = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $map[$row['plan_date']] = $row['plan_value'];
+    }
+    return $map;
+}
+
+function date_has_strength_muscle(PDO $pdo, int $uid, string $date, string $muscle): bool
+{
+    $stmt = $pdo->prepare(
+        "SELECT COUNT(*) FROM workouts
+         WHERE user_id = ? AND type = 'strength' AND DATE(performed_at) = ? AND muscle_group = ?"
+    );
+    $stmt->execute([$uid, $date, $muscle]);
+    return (int)$stmt->fetchColumn() > 0;
+}
+
+function date_has_any_workout(PDO $pdo, int $uid, string $date): bool
+{
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM workouts WHERE user_id = ? AND DATE(performed_at) = ?');
+    $stmt->execute([$uid, $date]);
+    return (int)$stmt->fetchColumn() > 0;
+}
+
+/**
+ * 每日打勾判定：
+ * - 计划=某部位：当天有该部位的力量训练 → true
+ * - 计划=休息：false（不要求训练、不打勾）
+ * - 无计划：兜底：当天任意训练 → true
+ */
+function plan_day_done(PDO $pdo, int $uid, string $date, ?string $planValue): bool
+{
+    if ($planValue === null) {
+        return date_has_any_workout($pdo, $uid, $date);
+    }
+    if ($planValue === 'rest') {
+        return false;
+    }
+    return date_has_strength_muscle($pdo, $uid, $date, $planValue);
+}
+
+/**
+ * 本周（周一~周五）训练计划完成情况。
+ */
+function plan_week_progress(PDO $pdo, int $uid, int $nowTs): array
+{
+    $today = date('Y-m-d', $nowTs);
+    $weekStart = week_start_date($nowTs);
+    $plans = plan_fetch_map($pdo, $uid, $weekStart, date('Y-m-d', strtotime($weekStart . ' +6 day')));
+    $labels = ['一', '二', '三', '四', '五'];
+    $days = [];
+    $completedCount = 0;
+
+    for ($i = 0; $i < 5; $i++) {
+        $date = date('Y-m-d', strtotime($weekStart . ' +' . $i . ' day'));
+        $plan = $plans[$date] ?? null;
+        $done = $plan !== null && $plan !== 'rest' && date_has_strength_muscle($pdo, $uid, $date, $plan);
+        if ($done) {
+            $completedCount++;
+        }
+        $days[] = [
+            'date' => $date,
+            'label' => $labels[$i],
+            'plan' => $plan,
+            'plan_label' => $plan === null ? null : (PLAN_VALUES[$plan] ?? null),
+            'is_rest' => $plan === 'rest',
+            'completed' => $done,
+            'is_today' => $date === $today,
+            'is_future' => $date > $today,
+        ];
+    }
+
+    return [
+        'week_start' => $weekStart,
+        'days' => $days,
+        'completed_count' => $completedCount,
+        'target' => WEEKLY_TARGET_DAYS,
+        'penalty_per_day_pct' => PENALTY_PER_DAY_PCT,
+        'penalty_max_pct' => PENALTY_MAX_PCT,
+    ];
+}
+
+/**
+ * 结算已过完的周（幂等）：
+ * - 某周完全没设置过工作日计划 → 豁免不扣
+ * - 完成 < 4 天：每少 1 天扣力量 XP 5%，上限 20%
+ */
+function settle_weekly_penalties(PDO $pdo, int $uid, ?int $nowTs = null): void
+{
+    $nowTs = $nowTs ?? time();
+    $stmt = $pdo->prepare('SELECT MIN(plan_date) FROM workout_plans WHERE user_id = ?');
+    $stmt->execute([$uid]);
+    $first = $stmt->fetchColumn();
+    if (!$first) {
+        return;
+    }
+
+    $firstWeek = week_start_date(strtotime((string)$first));
+    $currentWeek = week_start_date($nowTs);
+    $lastCompleteWeek = date('Y-m-d', strtotime($currentWeek . ' -7 day'));
+
+    $week = $firstWeek;
+    $guard = 0;
+    while ($week <= $lastCompleteWeek && $guard < 520) {
+        $guard++;
+        $stmt = $pdo->prepare('SELECT id FROM weekly_penalties WHERE user_id = ? AND week_start = ?');
+        $stmt->execute([$uid, $week]);
+        if ($stmt->fetchColumn()) {
+            $week = date('Y-m-d', strtotime($week . ' +7 day'));
+            continue;
+        }
+
+        $weekEnd = date('Y-m-d', strtotime($week . ' +6 day'));
+        $plans = plan_fetch_map($pdo, $uid, $week, $weekEnd);
+
+        $hasWeekdayPlan = false;
+        $completed = 0;
+        for ($i = 0; $i < 5; $i++) {
+            $date = date('Y-m-d', strtotime($week . ' +' . $i . ' day'));
+            $plan = $plans[$date] ?? null;
+            if ($plan !== null) {
+                $hasWeekdayPlan = true;
+            }
+            if ($plan !== null && $plan !== 'rest' && date_has_strength_muscle($pdo, $uid, $date, $plan)) {
+                $completed++;
+            }
+        }
+
+        if (!$hasWeekdayPlan) {
+            $pdo->prepare(
+                'INSERT INTO weekly_penalties (user_id, week_start, completed_days, missed_days, penalty_pct)
+                 VALUES (?, ?, 0, 0, 0)'
+            )->execute([$uid, $week]);
+            $week = date('Y-m-d', strtotime($week . ' +7 day'));
+            continue;
+        }
+
+        $missed = max(0, WEEKLY_TARGET_DAYS - $completed);
+        $pct = min(PENALTY_MAX_PCT, $missed * PENALTY_PER_DAY_PCT);
+
+        if ($pct > 0) {
+            $stmt = $pdo->prepare("SELECT xp FROM attributes WHERE user_id = ? AND type = 'strength'");
+            $stmt->execute([$uid]);
+            $xp = $stmt->fetchColumn();
+            if ($xp !== false && $xp !== null) {
+                $newXp = max(0, (int)round((int)$xp * (100 - $pct) / 100));
+                $pdo->prepare("UPDATE attributes SET xp = ? WHERE user_id = ? AND type = 'strength'")
+                    ->execute([$newXp, $uid]);
+            }
+        }
+
+        $pdo->prepare(
+            'INSERT INTO weekly_penalties (user_id, week_start, completed_days, missed_days, penalty_pct)
+             VALUES (?, ?, ?, ?, ?)'
+        )->execute([$uid, $week, $completed, $missed, $pct]);
+
+        $week = date('Y-m-d', strtotime($week . ' +7 day'));
+    }
+}
+
+function plan_muscle_status(PDO $pdo, int $uid, ?int $nowTs = null): array
+{
+    $nowTs = $nowTs ?? time();
+    $out = [];
+    foreach (PLAN_MUSCLE_VALUES as $muscle) {
+        $stmt = $pdo->prepare(
+            "SELECT MAX(performed_at) FROM workouts
+             WHERE user_id = ? AND type = 'strength' AND muscle_group = ?"
+        );
+        $stmt->execute([$uid, $muscle]);
+        $last = $stmt->fetchColumn();
+        $hours = $last ? ($nowTs - strtotime((string)$last)) / 3600 : null;
+        $out[] = [
+            'value' => $muscle,
+            'label' => PLAN_VALUES[$muscle],
+            'hours_since' => $hours === null ? null : round($hours, 1),
+            'recovering' => $hours !== null && $hours < 48,
+        ];
+    }
+    return $out;
+}
