@@ -66,8 +66,26 @@ git branch -d feature/xxx
 ## 版本与发布
 
 - 版本号格式 `v0.x.y`（测试阶段）
-- 每次合并后打标签：`git tag -a v0.x.y -m "说明" && git push origin v0.x.y`
-- 更新记录写在 `CHANGELOG.md`
+- **每次功能合并进 main 后递增小版本**（如 v0.1.1 / v0.2.0），同步写 `CHANGELOG.md`
+- 合并后打标签：`git tag -a v0.x.y -m "说明" && git push origin v0.x.y`
+
+## 自动检查（GitHub Actions）
+
+- `.github/workflows/ci.yml`：PR 时自动跑 PHP 8.2 语法检查 + 前端 `npm ci && npm run build`
+- PR 页面显示检查结果，通过后再合并
+
+## 使用 gh CLI 操作 PR
+
+```bash
+# 功能分支推送后创建 PR
+gh pr create --base main --fill
+
+# 查看 PR 检查状态
+gh pr checks
+
+# Squash 合并并删除分支
+gh pr merge --squash --delete-branch
+```
 
 ## 建议开启的 GitHub 设置
 
