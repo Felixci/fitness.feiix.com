@@ -180,7 +180,7 @@ const preview = computed(() => {
 })
 
 async function loadHistory() {
-  const { data } = await http.get('/api/workouts.php')
+  const { data } = await http.get('/api/checkin.php')
   history.value = data.workouts || []
 }
 
@@ -204,7 +204,7 @@ async function submit() {
       body.minutes = Number(form.minutes)
       body.intensity = form.intensity
     }
-    const { data } = await http.post('/api/workouts.php', body)
+    const { data } = await http.post('/api/checkin.php', { ...body, action: 'record' })
     result.value = data
     await loadHistory()
     emit('recorded', data)
@@ -230,7 +230,7 @@ async function addCustom() {
     } else if (customForm.met !== '') {
       body.met = Number(customForm.met)
     }
-    const { data } = await http.post('/api/exercises.php', body)
+    const { data } = await http.post('/api/checkin.php', { ...body, action: 'exercise' })
     exercises.value.push(data.exercise)
     if (tab.value === 'strength') form.muscle_group = customForm.muscle_group
     form.exercise_key = data.exercise.key
@@ -254,15 +254,11 @@ function exerciseLabel(ex) {
 
 onMounted(async () => {
   try {
-    const [exRes, profRes, histRes] = await Promise.all([
-      http.get('/api/exercises.php'),
-      http.get('/api/profile.php'),
-      http.get('/api/workouts.php'),
-    ])
-    exercises.value = exRes.data.exercises || []
-    muscleGroups.value = exRes.data.muscle_groups || {}
-    profile.value = profRes.data.profile || null
-    history.value = histRes.data.workouts || []
+    const { data } = await http.get('/api/checkin.php')
+    exercises.value = data.exercises || []
+    muscleGroups.value = data.muscle_groups || {}
+    profile.value = data.profile || null
+    history.value = data.workouts || []
     ensureSelection()
   } catch (e) {
     formError.value = e?.response?.data?.error || '加载失败，请刷新重试'

@@ -11,7 +11,6 @@ const router = useRouter()
     <header class="page-header">
       <button class="back" type="button" @click="router.push({ name: 'dashboard' })">← 返回</button>
       <h1>打卡</h1>
-      <router-link class="history-link" :to="{ name: 'train' }">训练历史 →</router-link>
     </header>
 
     <section class="card">
@@ -55,17 +54,6 @@ const router = useRouter()
 .page-header h1 {
   margin: 0;
   font-size: 20px;
-}
-
-.history-link {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 13px;
-  text-decoration: none;
-}
-
-.history-link:hover {
-  color: var(--text);
 }
 
 .card {
