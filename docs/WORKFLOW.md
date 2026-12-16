@@ -1,67 +1,43 @@
-# 开发流程（GitHub Flow）
+# 开发流程
 
-本项目采用 **main + 短期功能分支 + Pull Request（Squash and merge）** 的流程，保证 `main` 时间线干净、始终可部署。
+> **当前生效流程（2026-12-16 起）：直接在 `main` 上提交、推送，宝塔拉取 `main` 部署。**
+> GitHub Flow（分支 + PR + Squash merge）暂时停用，原因见文末「流程变更记录」，日后需要时再启用。
 
-## 分支约定
-
-- `main`：稳定分支，**只通过 PR 合并进入**；宝塔只部署这个分支
-- `feature/xxx`：新功能
-- `fix/xxx`：修 bug
-- `ui/xxx`：界面/体验调整
-
-分支尽量 1–2 天内完成并合并，合并后删除。
-
-## 日常步骤
+## 日常步骤（当前流程）
 
 ```bash
-# 1. 从最新 main 切分支
+# 1. 确认在最新 main
 git switch main
 git pull
-git switch -c feature/xxx
 
-# 2. 开发、构建、提交（可多次小步提交）
+# 2. 开发、构建、提交
 cd frontend
 rm -rf ../public/assets
 npm run build
 cd ..
 find public -name "*.php" -exec php -l {} \;
+
 git add -A
 git commit -m "说明"
 
-# 3. 推送分支
-git push -u origin feature/xxx
-```
-
-## 合并回 main
-
-在 GitHub 上创建 Pull Request → 点 **Squash and merge** → 删除分支。
-
-或者本地：
-
-```bash
-git switch main
-git pull
-git merge --squash feature/xxx
-git commit -m "功能说明"
+# 3. 直接推送 main
 git push origin main
-git branch -d feature/xxx
 ```
 
-> 推荐在 GitHub 网页操作 PR，可以看 diff 和保留记录。
+推到 GitHub 后：
 
-## 部署
-
-1. 合并到 `main` 后
-2. 宝塔 → 网站 → fitness.feiix.com → Git管理 → 部署
-3. 有新迁移文件 `db/migrations/*.sql` 时先执行迁移再刷新页面
+1. 宝塔 → 网站 → `fitness.feiix.com` → Git管理 → 部署（拉取 `main`）
+2. 如果本次有新的 `db/migrations/*.sql`，先在 phpMyAdmin 执行迁移，再刷新页面
+3. 刷新线上页面验证
 
 ## 规则
 
-- **不在 main 上直接改代码**；不在 main 上做 force push
-- 已推送的提交要撤销：用 `git revert <提交号>`
-- `public/` 构建产物随分支一起提交（服务器不构建）
-- 合并前自检：`php -l` 全通过、`npm run build` 成功、桌面/手机验证
+- 仍保持小步提交，每次提交说明清楚改了什么
+- 不做 force push；需要撤销已推送的提交用 `git revert <提交号>`
+- `public/` 构建产物随提交一起推送（服务器不构建）
+- 提交前自检：`php -l` 全通过、`npm run build` 成功、桌面/手机验证
 - `.env`、密钥、数据库密码不进仓库
+- 开发中发现的 bug 先记入 `docs/BACKLOG.md`，后期统一处理
 
 ## 版本与发布
 
@@ -69,38 +45,29 @@ git branch -d feature/xxx
 - 递增规则：
   - **小改动 / 修 bug** → 末位 +1（如 v0.1.1、v0.1.2）
   - **较大功能阶段** → 中位 +1（如 v0.2.0、v0.3.0）
-- 每次合并进 main 后同步更新 `CHANGELOG.md` 并打标签：
+- 更新 `CHANGELOG.md` 并打标签（网络不好时可以先只改 CHANGELOG，tag 稍后补）：
 
 ```bash
 git tag -a v0.1.1 -m "说明"
 git push origin v0.1.1
 ```
 
-## 在 GitHub 网页创建 PR（不需要 gh CLI）
+---
 
-1. 功能分支推送后，打开仓库首页，点顶部 **Compare & pull request**
-2. 填写标题/说明 → **Create pull request**
-3. 等待 CI（`.github/workflows/ci.yml`：PHP 语法检查 + 前端构建）变绿
-4. 点 **Squash and merge** → **Confirm squash and merge**
-5. 点 **Delete branch**
-6. 本地同步并清理：
+## 流程变更记录
 
-```bash
-git switch main
-git pull
-git branch -d feature/xxx
-```
+### 2026-12-16：暂停 GitHub Flow，恢复直接推 `main`
 
-> gh CLI 是可选工具，不安装也完全不影响流程。
+- **之前**：所有改动走 `feature/xxx`、`fix/xxx`、`ui/xxx` 分支 → 推送 → GitHub 网页开 PR → 等 CI → Squash and merge → 删分支。
+- **为什么改回**：GitHub 网络不稳定，网页开 PR / 等 CI / 合并步骤多、不方便；当前开发节奏需要快速迭代和快速上线优化。
+- **现在**：直接本地切到 `main` → 提交 → `git push origin main` → 宝塔拉取部署。
+- **保留的内容**：`.github/workflows/ci.yml`、`.github/pull_request_template.md`、版本递增规则、`CHANGELOG.md`、`docs/BACKLOG.md` 规定都保留，不影响当前使用。
+- **以后如何再启用**：遇到多人协作、需要 review 或想保护 `main` 时，按下面「GitHub Flow（可选，未来启用）」执行即可。
 
-## 自动检查（GitHub Actions）
+## GitHub Flow（可选，未来启用）
 
-- `.github/workflows/ci.yml`：PR 时自动运行 PHP 8.2 语法检查 + 前端 `npm ci && npm run build`
-- PR 页面显示检查结果，**通过后再合并**
-
-## 建议开启的 GitHub 设置
-
-- Settings → Branches → 添加分支保护规则（main）：
-  - 禁止 force push
-  - 要求通过 Pull Request 合并
-- （可选）Actions 自动检查 PHP 语法 + 前端构建
+- `main` 只通过 PR 合并；功能分支 `feature/xxx`、`fix/xxx`、`ui/xxx`，合并后删除
+- 推分支后在 GitHub 网页点 **Compare & pull request** → 等 CI（`.github/workflows/ci.yml`：PHP 语法 + 前端构建）变绿 → **Squash and merge** → **Delete branch**
+- 本地清理：`git switch main` / `git pull` / `git branch -d <分支名>`
+- main 分支保护：Settings → Branches（或 Rulesets）→ 要求通过 PR、禁止 force push
+- 不需要安装 gh CLI，全程网页操作即可
