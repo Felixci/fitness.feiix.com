@@ -3,8 +3,6 @@ import { ref, computed, onBeforeUnmount } from 'vue'
 import http from '../api/http'
 import { auth } from '../stores/auth'
 
-const emit = defineEmits(['close'])
-
 const fileInput = ref(null)
 const selectedFile = ref(null)
 const previewUrl = ref('')
@@ -104,7 +102,6 @@ onBeforeUnmount(clearPreview)
   <div class="avatar-editor">
     <div class="editor-head">
       <span>头像</span>
-      <button class="close" type="button" aria-label="关闭" @click="emit('close')">✕</button>
     </div>
 
     <div class="avatar-preview">
@@ -164,20 +161,6 @@ onBeforeUnmount(clearPreview)
   font-size: 14px;
   color: var(--muted);
   margin-bottom: 16px;
-}
-
-.close {
-  background: none;
-  border: 0;
-  color: var(--muted);
-  font-size: 16px;
-  cursor: pointer;
-  padding: 4px 6px;
-  line-height: 1;
-}
-
-.close:hover {
-  color: var(--text);
 }
 
 .avatar-preview {
