@@ -9,11 +9,13 @@ import BodyView from '../views/BodyView.vue'
 import StatsView from '../views/StatsView.vue'
 import AttributeView from '../views/AttributeView.vue'
 import AttributeMoreView from '../views/AttributeMoreView.vue'
+import AvatarView from '../views/AvatarView.vue'
 
 const routes = [
   { path: '/', name: 'dashboard', component: DashboardView, meta: { requiresAuth: true } },
   { path: '/login', name: 'login', component: LoginView },
   { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
+  { path: '/avatar', name: 'avatar', component: AvatarView, meta: { requiresAuth: true } },
   { path: '/train', name: 'train', component: TrainView, meta: { requiresAuth: true } },
   { path: '/diet', name: 'diet', component: DietView, meta: { requiresAuth: true } },
   { path: '/diet/manage', name: 'diet-manage', component: DietView, meta: { requiresAuth: true } },

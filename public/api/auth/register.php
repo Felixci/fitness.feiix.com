@@ -46,4 +46,4 @@ start_session();
 session_regenerate_id(true);
 $_SESSION['uid'] = $uid;
 
-json_out(['user' => ['id' => $uid, 'username' => $username]]);
+json_out(['user' => ['id' => $uid, 'username' => $username, 'avatar' => null]]);

@@ -27,6 +27,7 @@ const userInitial = computed(() => {
   const name = String(auth.user?.username || data.value?.user?.username || '健')
   return name.slice(0, 1).toUpperCase()
 })
+const avatarUrl = computed(() => auth.user?.avatar || data.value?.user?.avatar || '')
 
 const stats = computed(() => {
   if (!data.value) return []
@@ -195,8 +196,9 @@ onUnmounted(() => {
           {{ data?.status || '待训练' }}<template v-if="streak.current > 0"> · 连续打卡 {{ streak.current }} 天</template>
         </p>
       </div>
-      <router-link class="avatar" :to="{ name: 'train' }" aria-label="训练记录">
-        <span>{{ userInitial }}</span>
+      <router-link class="avatar" :to="{ name: 'avatar' }" aria-label="头像">
+        <img v-if="avatarUrl" :src="avatarUrl" alt="头像" />
+        <span v-else>{{ userInitial }}</span>
       </router-link>
     </header>
 
@@ -457,6 +459,7 @@ onUnmounted(() => {
   height: 44px;
   flex-shrink: 0;
   border-radius: 50%;
+  overflow: hidden;
   background: linear-gradient(135deg, #ef7aa8, #a07cf5);
   color: #fff;
   font-size: 18px;
@@ -467,6 +470,13 @@ onUnmounted(() => {
   text-decoration: none;
   border: 2px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .avatar:active {

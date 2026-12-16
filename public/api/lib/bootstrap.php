@@ -98,9 +98,19 @@ function current_user(): ?array
     if (!$uid) {
         return null;
     }
-    $stmt = db()->prepare('SELECT id, username, created_at FROM users WHERE id = ?');
-    $stmt->execute([$uid]);
-    $user = $stmt->fetch();
+    try {
+        $stmt = db()->prepare('SELECT id, username, avatar, created_at FROM users WHERE id = ?');
+        $stmt->execute([$uid]);
+        $user = $stmt->fetch();
+    } catch (Throwable $e) {
+        // 未执行 006_avatar.sql 迁移时兼容旧结构
+        $stmt = db()->prepare('SELECT id, username, created_at FROM users WHERE id = ?');
+        $stmt->execute([$uid]);
+        $user = $stmt->fetch();
+        if ($user) {
+            $user['avatar'] = null;
+        }
+    }
     return $user ?: null;
 }
 

@@ -124,7 +124,7 @@ $tdee = $metrics['tdee_kcal'];
 $balanceKcal = ($intakeKcal !== null && $tdee !== null) ? $intakeKcal - $tdee : null;
 
 json_out([
-    'user' => ['id' => $uid, 'username' => $user['username']],
+    'user' => ['id' => $uid, 'username' => $user['username'], 'avatar' => $user['avatar'] ?: null],
     'metrics' => $metrics,
     'attributes' => $attributes,
     'body_type' => [
