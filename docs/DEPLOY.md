@@ -77,6 +77,11 @@ location = /sw.js {
 - `db/migrations/001_profile_metrics.sql`
 - `db/migrations/002_workouts_exercises.sql`
 - `db/migrations/003_diet.sql`
+- `db/migrations/004_workout_schedule.sql`
+- `db/migrations/005_workout_plans.sql`
+- `db/migrations/006_avatar.sql`（users 表 avatar 字段；上传头像前需执行）
+
+> 上传头像目录 `public/uploads/avatars` 需可写：`chown -R www:www /www/wwwroot/fitness.feiix.com/public/uploads`
 
 ## 11. PWA 安装
 - iPhone Safari：分享 → 添加到主屏幕（如遇键盘不弹出，删除图标→清除网站数据→重新添加，或重启手机）。
