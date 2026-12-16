@@ -21,26 +21,18 @@ function ringDashOffset(progress) {
   return RING_C * (1 - p / 100)
 }
 
-function lighten(hex, ratio = 0.6) {
-  const n = parseInt(String(hex).replace('#', ''), 16)
-  const r = (n >> 16) & 255
-  const g = (n >> 8) & 255
-  const b = n & 255
-  const mix = (c) => Math.round(c + (255 - c) * ratio)
-  return `rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`
-}
-
-const prefersReducedMotion = ref(false)
-
 const levelText = { low: '低', medium: '中', high: '高' }
 const fatLevelText = { low: '低', medium: '中', high: '高' }
+const userInitial = computed(() => {
+  const name = String(auth.user?.username || data.value?.user?.username || '健')
+  return name.slice(0, 1).toUpperCase()
+})
 
 const stats = computed(() => {
   if (!data.value) return []
   return data.value.attributes.map((a) => ({
     ...a,
     ...meta[a.type],
-    lightColor: lighten(meta[a.type].color),
   }))
 })
 
@@ -179,9 +171,6 @@ function handleVisibility() {
 }
 
 onMounted(async () => {
-  if (window.matchMedia) {
-    prefersReducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  }
   await loadDashboard(false)
   tickTimer = setInterval(() => {
     tick.value++
@@ -200,18 +189,15 @@ onUnmounted(() => {
 <template>
   <div class="dash">
     <header class="dash-header">
-      <div>
+      <div class="who">
+        <h1>{{ auth.user?.username || data?.user?.username || '健身者' }}</h1>
         <p class="hello">
           {{ data?.status || '待训练' }}<template v-if="streak.current > 0"> · 连续打卡 {{ streak.current }} 天</template>
         </p>
-        <h1>{{ auth.user?.username || data?.user?.username || '健身者' }}</h1>
       </div>
-      <div class="actions">
-        <router-link class="ghost" :to="{ name: 'train' }">训练</router-link>
-        <router-link class="ghost" :to="{ name: 'diet' }">饮食</router-link>
-        <router-link class="ghost" :to="{ name: 'stats' }">统计</router-link>
-        <router-link class="ghost" :to="{ name: 'profile' }">资料</router-link>
-      </div>
+      <router-link class="avatar" :to="{ name: 'train' }" aria-label="训练记录">
+        <span>{{ userInitial }}</span>
+      </router-link>
     </header>
 
     <p v-if="loading" class="hint">加载中…</p>
@@ -238,29 +224,6 @@ onUnmounted(() => {
                   :title="`${s.effective_xp}${s.next_threshold ? ' / ' + s.next_threshold : ' · 满级'} XP`"
                 >
                   <svg class="ring-svg" viewBox="0 0 72 72" aria-hidden="true">
-                    <defs>
-                      <linearGradient
-                        :id="`ringGrad-${s.type}`"
-                        gradientUnits="userSpaceOnUse"
-                        x1="0"
-                        y1="0"
-                        x2="72"
-                        y2="72"
-                      >
-                        <stop offset="0%" :stop-color="s.color" />
-                        <stop offset="50%" :stop-color="s.lightColor" />
-                        <stop offset="100%" :stop-color="s.color" />
-                        <animateTransform
-                          v-if="!prefersReducedMotion"
-                          attributeName="gradientTransform"
-                          type="rotate"
-                          from="0 36 36"
-                          to="360 36 36"
-                          dur="7s"
-                          repeatCount="indefinite"
-                        />
-                      </linearGradient>
-                    </defs>
                     <circle
                       class="ring-track"
                       cx="36"
@@ -276,7 +239,7 @@ onUnmounted(() => {
                       cy="36"
                       :r="RING_R"
                       fill="none"
-                      :stroke="`url(#ringGrad-${s.type})`"
+                      :stroke="s.color"
                       stroke-width="6"
                       stroke-linecap="round"
                       :stroke-dasharray="RING_C"
@@ -448,46 +411,77 @@ onUnmounted(() => {
         </section>
       </aside>
     </div>
+
+    <nav class="bottom-nav" aria-label="主导航">
+      <router-link class="ghost" :to="{ name: 'train' }">训练</router-link>
+      <router-link class="ghost" :to="{ name: 'diet' }">饮食</router-link>
+      <router-link class="ghost" :to="{ name: 'stats' }">统计</router-link>
+      <router-link class="ghost" :to="{ name: 'profile' }">资料</router-link>
+    </nav>
   </div>
 </template>
 
 <style scoped>
 .dash {
-  max-width: 520px;
+  max-width: 600px;
   margin: 0 auto;
-  padding: 28px 20px 48px;
+  padding: 24px 16px 48px;
 }
 
 .dash-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 28px;
+  margin-bottom: 22px;
+}
+
+.who {
+  min-width: 0;
 }
 
 .hello {
-  margin: 0;
+  margin: 4px 0 0;
   color: var(--teal);
   font-size: 13px;
 }
 
 .dash-header h1 {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: 22px;
+  line-height: 1.2;
 }
 
-.actions {
+.avatar {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ef7aa8, #a07cf5);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.avatar:active {
+  transform: scale(0.96);
+}
+
+/* 底部选项栏（原按钮样式） */
+.bottom-nav {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  flex: 1;
-  min-width: 0;
+  margin-top: 28px;
 }
 
-.ghost,
-.logout {
+.ghost {
   background: var(--card);
   border: 1px solid var(--card-border);
   color: var(--muted);
@@ -496,10 +490,11 @@ onUnmounted(() => {
   font-size: 13px;
   cursor: pointer;
   text-decoration: none;
+  flex: 1;
+  text-align: center;
 }
 
-.ghost:hover,
-.logout:hover {
+.ghost:hover {
   color: var(--text);
 }
 
@@ -608,33 +603,63 @@ onUnmounted(() => {
 }
 
 .window-fill {
+  position: relative;
   height: 100%;
   border-radius: 999px;
   transition: width 1s linear;
   background-color: currentColor;
+  overflow: hidden;
 }
 
-/* 有动画状态：苹果风格同色系脉冲（纯色条缓慢呼吸，无条纹） */
-.window-fill.flow-right,
-.window-fill.flow-left {
-  animation: apple-pulse 1.8s ease-in-out infinite;
+/* 有动画状态：同色系方向脉冲（柔和高光缓慢流过，无条纹） */
+.window-fill.flow-right::after,
+.window-fill.flow-left::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 55%;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.3) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
 }
 
-@keyframes apple-pulse {
-  0%,
-  100% {
-    opacity: 0.72;
-    filter: brightness(0.96);
+.window-fill.flow-right::after {
+  animation: pulse-right 3s ease-in-out infinite;
+}
+
+.window-fill.flow-left::after {
+  animation: pulse-left 3s ease-in-out infinite;
+}
+
+@keyframes pulse-right {
+  from {
+    transform: translateX(-110%);
   }
-  50% {
-    opacity: 1;
-    filter: brightness(1.12);
+  to {
+    transform: translateX(185%);
+  }
+}
+
+@keyframes pulse-left {
+  from {
+    transform: translateX(185%);
+  }
+  to {
+    transform: translateX(-110%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .window-fill {
-    animation: none;
+  .window-fill,
+  .window-fill::after {
+    animation: none !important;
   }
 }
 
@@ -743,12 +768,6 @@ onUnmounted(() => {
 }
 
 @media (max-width: 430px) {
-  .ghost,
-  .logout {
-    padding: 7px 10px;
-    font-size: 12px;
-  }
-
   .dash-header h1 {
     font-size: 20px;
   }
@@ -756,8 +775,8 @@ onUnmounted(() => {
 
 @media (min-width: 900px) {
   .dash {
-    max-width: 1040px;
-    padding: 40px 32px 64px;
+    max-width: 1360px;
+    padding: 36px 40px 64px;
   }
 
   .layout {
