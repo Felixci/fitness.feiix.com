@@ -1,5 +1,7 @@
 # fitness.feiix.com
 
+> 当前版本：**v0.1.0（测试版）** · 更新记录见 [CHANGELOG.md](CHANGELOG.md) · 开发流程见 [docs/WORKFLOW.md](docs/WORKFLOW.md)
+
 对标 GTA6 手机健身 App 的健身记录平台：记录训练、属性成长（力量/有氧/专注）、饮食与热量平衡、身体数据与统计趋势，支持 PWA 添加到主屏幕。
 
 ## 技术栈

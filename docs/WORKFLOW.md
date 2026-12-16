@@ -1,0 +1,77 @@
+# 开发流程（GitHub Flow）
+
+本项目采用 **main + 短期功能分支 + Pull Request（Squash and merge）** 的流程，保证 `main` 时间线干净、始终可部署。
+
+## 分支约定
+
+- `main`：稳定分支，**只通过 PR 合并进入**；宝塔只部署这个分支
+- `feature/xxx`：新功能
+- `fix/xxx`：修 bug
+- `ui/xxx`：界面/体验调整
+
+分支尽量 1–2 天内完成并合并，合并后删除。
+
+## 日常步骤
+
+```bash
+# 1. 从最新 main 切分支
+git switch main
+git pull
+git switch -c feature/xxx
+
+# 2. 开发、构建、提交（可多次小步提交）
+cd frontend
+rm -rf ../public/assets
+npm run build
+cd ..
+find public -name "*.php" -exec php -l {} \;
+git add -A
+git commit -m "说明"
+
+# 3. 推送分支
+git push -u origin feature/xxx
+```
+
+## 合并回 main
+
+在 GitHub 上创建 Pull Request → 点 **Squash and merge** → 删除分支。
+
+或者本地：
+
+```bash
+git switch main
+git pull
+git merge --squash feature/xxx
+git commit -m "功能说明"
+git push origin main
+git branch -d feature/xxx
+```
+
+> 推荐在 GitHub 网页操作 PR，可以看 diff 和保留记录。
+
+## 部署
+
+1. 合并到 `main` 后
+2. 宝塔 → 网站 → fitness.feiix.com → Git管理 → 部署
+3. 有新迁移文件 `db/migrations/*.sql` 时先执行迁移再刷新页面
+
+## 规则
+
+- **不在 main 上直接改代码**；不在 main 上做 force push
+- 已推送的提交要撤销：用 `git revert <提交号>`
+- `public/` 构建产物随分支一起提交（服务器不构建）
+- 合并前自检：`php -l` 全通过、`npm run build` 成功、桌面/手机验证
+- `.env`、密钥、数据库密码不进仓库
+
+## 版本与发布
+
+- 版本号格式 `v0.x.y`（测试阶段）
+- 每次合并后打标签：`git tag -a v0.x.y -m "说明" && git push origin v0.x.y`
+- 更新记录写在 `CHANGELOG.md`
+
+## 建议开启的 GitHub 设置
+
+- Settings → Branches → 添加分支保护规则（main）：
+  - 禁止 force push
+  - 要求通过 Pull Request 合并
+- （可选）Actions 自动检查 PHP 语法 + 前端构建
