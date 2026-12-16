@@ -196,7 +196,7 @@ onUnmounted(() => {
           {{ data?.status || '待训练' }}<template v-if="streak.current > 0"> · 连续打卡 {{ streak.current }} 天</template>
         </p>
       </div>
-      <router-link class="avatar" :to="{ name: 'avatar' }" aria-label="头像">
+      <router-link class="avatar" :to="{ name: 'avatar' }" aria-label="头像与打卡">
         <img v-if="avatarUrl" :src="avatarUrl" alt="头像" />
         <span v-else>{{ userInitial }}</span>
       </router-link>
@@ -470,6 +470,59 @@ onUnmounted(() => {
   text-decoration: none;
   border: none;
   box-shadow: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 560px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 18px;
+  padding: 18px 20px 20px;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.modal-close {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 4px 6px;
+  line-height: 1;
+}
+
+.modal-close:hover {
+  color: var(--text);
+}
+
+.modal-divider {
+  height: 1px;
+  background: var(--card-border);
+  margin: 20px 0;
 }
 
 .avatar img {

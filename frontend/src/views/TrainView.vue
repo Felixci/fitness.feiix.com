@@ -53,14 +53,14 @@ onMounted(async () => {
     <header class="page-header">
       <router-link class="back" :to="{ name: 'dashboard' }">← 返回</router-link>
       <h1>训练历史</h1>
-      <router-link class="record-link" :to="{ name: 'avatar' }">去打卡 →</router-link>
+      <router-link class="record-link" :to="{ name: 'dashboard' }">去打卡 →</router-link>
     </header>
 
     <p v-if="loading" class="hint">加载中…</p>
     <p v-else-if="error && !history.length" class="hint error">{{ error }}</p>
 
     <section v-else class="card">
-      <p v-if="!history.length" class="hint">还没有训练记录，点击右上角头像去打卡记录一条吧。</p>
+      <p v-if="!history.length" class="hint">还没有训练记录，回首页顶部「打卡 · 记录训练」记一条吧。</p>
       <ul v-else class="history">
         <li v-for="w in history" :key="w.id" class="history-item">
           <div class="h-main">
