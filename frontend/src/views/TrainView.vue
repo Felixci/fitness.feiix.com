@@ -59,7 +59,7 @@ onMounted(async () => {
     <p v-else-if="error && !history.length" class="hint error">{{ error }}</p>
 
     <section v-else class="card">
-      <p v-if="!history.length" class="hint">还没有训练记录，点击首页右上角头像去打卡吧。</p>
+      <p v-if="!history.length" class="hint">还没有训练记录，点击首页右上角头像记录一条吧。</p>
       <ul v-else class="history">
         <li v-for="w in history" :key="w.id" class="history-item">
           <div class="h-main">
