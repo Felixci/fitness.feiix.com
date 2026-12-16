@@ -611,40 +611,24 @@ onUnmounted(() => {
   height: 100%;
   border-radius: 999px;
   transition: width 1s linear;
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.22) 0 8px,
-    rgba(255, 255, 255, 0) 8px 16px
-  );
-  background-size: 16px 100%;
-  background-repeat: repeat-x;
+  background-color: currentColor;
 }
 
-/* 恢复中（已完成今日训练）：条纹向右流动 */
-.window-fill.flow-right {
-  animation: flow-right 1.2s linear infinite;
-}
-
-/* 健身时段内还没练：条纹向左流动 */
+/* 有动画状态：苹果风格同色系脉冲（纯色条缓慢呼吸，无条纹） */
+.window-fill.flow-right,
 .window-fill.flow-left {
-  animation: flow-left 1.2s linear infinite;
+  animation: apple-pulse 1.8s ease-in-out infinite;
 }
 
-@keyframes flow-right {
-  from {
-    background-position: 0 0;
+@keyframes apple-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    filter: brightness(0.96);
   }
-  to {
-    background-position: 16px 0;
-  }
-}
-
-@keyframes flow-left {
-  from {
-    background-position: 0 0;
-  }
-  to {
-    background-position: -16px 0;
+  50% {
+    opacity: 1;
+    filter: brightness(1.12);
   }
 }
 
