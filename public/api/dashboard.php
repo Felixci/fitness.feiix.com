@@ -60,7 +60,7 @@ $status = activity_status($lastAny);
 
 $todayPlan = plan_fetch_for_date($pdo, $uid, date('Y-m-d'));
 $completedToday = plan_day_done($pdo, $uid, date('Y-m-d'), $todayPlan);
-$workoutWindow = compute_workout_window($pdo, $uid, $profile, $completedToday);
+$workoutWindow = compute_workout_window($pdo, $uid, $profile, $completedToday, null, $todayPlan);
 
 // 连续打卡（标准口径：当天有任意训练即打卡）
 $stmt = $pdo->prepare(

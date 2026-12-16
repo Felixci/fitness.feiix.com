@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import http from '../api/http'
 import { auth } from '../stores/auth'
 
@@ -50,6 +50,82 @@ const today = computed(() => data.value?.today || { count: 0, minutes: 0, kcal: 
 const streak = computed(() => data.value?.streak || { current: 0, last_date: null })
 const nutrition = computed(() => data.value?.nutrition || null)
 const workoutWindow = computed(() => data.value?.workout_window || null)
+
+// 服务端时间锚点：用服务端 now_ts + 本地经过时间，避免客户端时钟/时区偏差
+const clockAnchor = ref(null)
+const tick = ref(0)
+let tickTimer = null
+let refreshTimer = null
+let refreshing = false
+
+const EXCITED_SECONDS = 4 * 3600
+const REST_COLOR = '#57d6b0'
+const BROKEN_PIECES = [17, 24, 20, 15]
+
+const liveWindow = computed(() => {
+  const w = workoutWindow.value
+  if (!w) return null
+  tick.value // 每秒触发重算
+
+  // 周末 / 计划休息：绿色满条 + ✓（全天）
+  if (w.status === 'rest_done' || w.is_rest_day) {
+    return { ...w, status: 'rest_done', progress: 100, completed: false }
+  }
+
+  const anchor = clockAnchor.value
+  const now = anchor ? anchor.now + (Date.now() - anchor.local) / 1000 : null
+  const doneAt = w.done_at_ts ? Number(w.done_at_ts) : null
+
+  // 当天已完成：0–4h 激励期；之后向下一非休息工作日时段开始充能
+  if (now !== null && doneAt && w.day_completed) {
+    const chargeStart = doneAt + EXCITED_SECONDS
+    if (now < chargeStart) {
+      return { ...w, status: 'completed', progress: 100, completed: true }
+    }
+    const nextStart = w.next_start_ts ? Number(w.next_start_ts) : null
+    if (nextStart && nextStart > chargeStart) {
+      if (now < nextStart) {
+        const pct = ((now - chargeStart) / (nextStart - chargeStart)) * 100
+        return {
+          ...w,
+          status: 'charging',
+          progress: Math.round(Math.max(0, Math.min(100, pct)) * 100) / 100,
+          completed: false,
+        }
+      }
+      return { ...w, status: 'waiting', progress: 0, completed: false }
+    }
+    return { ...w, status: 'completed', progress: 100, completed: true }
+  }
+
+  // 工作日未完成：开始前等待 / 时段内递减 / 时段结束哭脸破碎条
+  if (now !== null && w.start_ts && w.end_ts && w.end_ts > w.start_ts) {
+    if (now < w.start_ts) {
+      return { ...w, status: 'waiting', progress: 0, completed: false }
+    }
+    if (now <= w.end_ts) {
+      const pct = ((w.end_ts - now) / (w.end_ts - w.start_ts)) * 100
+      return {
+        ...w,
+        status: 'ongoing',
+        progress: Math.round(Math.max(0, Math.min(100, pct)) * 100) / 100,
+        completed: false,
+      }
+    }
+    return { ...w, status: 'missed', progress: 0, completed: false }
+  }
+  return w
+})
+
+function windowIconColor(w, color) {
+  if (w.status === 'rest_done') return REST_COLOR
+  if (w.status === 'completed') return color
+  return 'var(--muted)'
+}
+
+function windowFillColor(w, color) {
+  return w.status === 'rest_done' ? REST_COLOR : color
+}
 const balanceLabel = computed(
   () =>
     ({
@@ -70,18 +146,50 @@ function fmt(value, suffix = '') {
   return value === null || value === undefined ? '—' : value + suffix
 }
 
+async function loadDashboard(silent = false) {
+  if (silent && refreshing) return
+  refreshing = true
+  if (!silent) loading.value = true
+  try {
+    const res = await http.get('/api/dashboard.php')
+    data.value = res.data
+    if (res.data?.workout_window?.now_ts) {
+      clockAnchor.value = {
+        now: Number(res.data.workout_window.now_ts),
+        local: Date.now(),
+      }
+    }
+    error.value = ''
+  } catch (e) {
+    if (!silent) {
+      error.value = e?.response?.data?.error || '加载失败，请刷新重试'
+    }
+  } finally {
+    refreshing = false
+    if (!silent) loading.value = false
+  }
+}
+
+function handleVisibility() {
+  if (document.visibilityState === 'visible') loadDashboard(true)
+}
+
 onMounted(async () => {
   if (window.matchMedia) {
     prefersReducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   }
-  try {
-    const res = await http.get('/api/dashboard.php')
-    data.value = res.data
-  } catch (e) {
-    error.value = e?.response?.data?.error || '加载失败，请刷新重试'
-  } finally {
-    loading.value = false
-  }
+  await loadDashboard(false)
+  tickTimer = setInterval(() => {
+    tick.value++
+  }, 1000)
+  refreshTimer = setInterval(() => loadDashboard(true), 60000)
+  document.addEventListener('visibilitychange', handleVisibility)
+})
+
+onUnmounted(() => {
+  if (tickTimer) clearInterval(tickTimer)
+  if (refreshTimer) clearInterval(refreshTimer)
+  document.removeEventListener('visibilitychange', handleVisibility)
 })
 </script>
 
@@ -175,15 +283,12 @@ onMounted(async () => {
                 </div>
               </div>
 
-              <div v-if="s.type === 'strength' && workoutWindow" class="window-box">
+              <div v-if="s.type === 'strength' && liveWindow" class="window-box">
                 <div class="window-head">
                   <span class="window-label">健身时段</span>
-                  <span
-                    class="window-icon"
-                    :style="{ color: workoutWindow.completed ? s.color : 'var(--muted)' }"
-                  >
+                  <span class="window-icon" :style="{ color: windowIconColor(liveWindow, s.color) }">
                     <svg
-                      v-if="workoutWindow.completed"
+                      v-if="liveWindow.status === 'completed' || liveWindow.status === 'rest_done'"
                       viewBox="0 0 24 24"
                       width="14"
                       height="14"
@@ -195,6 +300,22 @@ onMounted(async () => {
                       aria-hidden="true"
                     >
                       <path d="M4 12.5l5 5L20 6.5" />
+                    </svg>
+                    <svg
+                      v-else-if="liveWindow.status === 'missed'"
+                      viewBox="0 0 24 24"
+                      width="14"
+                      height="14"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M8.5 14.5c1-1.4 2.1-2 3.5-2s2.5.6 3.5 2" />
+                      <path d="M8.5 9.5l1.5 1M15.5 9.5L14 10.5" />
                     </svg>
                     <svg
                       v-else
@@ -212,14 +333,29 @@ onMounted(async () => {
                     </svg>
                   </span>
                 </div>
-                <div class="window-bar">
+                <div class="window-bar" :class="{ broken: liveWindow.status === 'missed' }">
+                  <template v-if="liveWindow.status === 'missed'">
+                    <span
+                      v-for="(w, i) in BROKEN_PIECES"
+                      :key="i"
+                      class="broken-piece"
+                      :style="{ width: w + '%', backgroundColor: s.color }"
+                    ></span>
+                  </template>
                   <div
+                    v-else
                     class="window-fill"
                     :class="{
-                      'flow-right': workoutWindow.status === 'completed',
-                      'flow-left': workoutWindow.status === 'ongoing',
+                      'flow-right':
+                        liveWindow.status === 'completed' ||
+                        liveWindow.status === 'charging' ||
+                        liveWindow.status === 'rest_done',
+                      'flow-left': liveWindow.status === 'ongoing',
                     }"
-                    :style="{ width: workoutWindow.progress + '%', backgroundColor: s.color }"
+                    :style="{
+                      width: liveWindow.progress + '%',
+                      backgroundColor: windowFillColor(liveWindow, s.color),
+                    }"
                   ></div>
                 </div>
               </div>
@@ -461,7 +597,7 @@ onMounted(async () => {
 .window-fill {
   height: 100%;
   border-radius: 999px;
-  transition: width 0.3s ease;
+  transition: width 1s linear;
   background-image: repeating-linear-gradient(
     90deg,
     rgba(255, 255, 255, 0.22) 0 8px,
@@ -479,6 +615,27 @@ onMounted(async () => {
 /* 健身时段内还没练：条纹向左流动 */
 .window-fill.flow-left {
   animation: flow-left 1.2s linear infinite;
+}
+
+/* 未完成：破碎的进度条 */
+.window-bar.broken {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  overflow: visible;
+}
+
+.broken-piece {
+  display: block;
+  height: 10px;
+  border-radius: 2px;
+  opacity: 0.75;
+  clip-path: polygon(0 0, 100% 0, 92% 42%, 100% 100%, 0 100%, 7% 58%);
+}
+
+.window-bar.broken .broken-piece:nth-child(even) {
+  clip-path: polygon(6% 0, 100% 0, 94% 55%, 100% 100%, 0 100%, 8% 45%);
 }
 
 @keyframes flow-right {

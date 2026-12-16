@@ -59,14 +59,28 @@ function find_training_date(array $days, string $fromDate, int $direction, bool 
     return null;
 }
 
+const EXCITED_HOURS = 4; // 完成后打勾激励期
+
 /**
  * 纯函数：健身时段进度条（GTA 风格）。
- * - 时段开放中（未完成）：条 = 剩余时间比例（开始时 100% → 结束时 0%）
- * - 当天在时段内完成计划：completed 满条 + ✓（保持到当天结束）
- * - 时段外 / 休息日：冷却状态，条为空
+ * 状态：
+ * - rest_done：周末 / 计划休息 → 绿色满条 + ✓
+ * - completed：当天时段内完成计划，完成后 4 小时激励期内 → 粉色满条 + ✓ 向右流
+ * - charging：激励期结束 → 下一次非休息工作日时段开始，0% → 100% 向右流
+ * - ongoing：工作日时段开放中未完成 → 剩余时间递减，向左流
+ * - waiting：工作日时段开始前 → 空条
+ * - missed：工作日时段已结束且未完成 → 哭脸 + 破碎条
  */
-function workout_window_state(array $days, string $startStr, string $endStr, bool $completed, int $nowTs): array
-{
+function workout_window_state(
+    array $days,
+    string $startStr,
+    string $endStr,
+    bool $completed,
+    int $nowTs,
+    ?int $doneAtTs = null,
+    ?int $nextStartTs = null,
+    bool $restDay = false
+): array {
     $today = date('Y-m-d', $nowTs);
     $todayStart = strtotime($today . ' ' . $startStr);
     $todayEnd = strtotime($today . ' ' . $endStr);
@@ -79,31 +93,110 @@ function workout_window_state(array $days, string $startStr, string $endStr, boo
     $trainingToday = is_training_day($days, $today);
     $clamp = static fn(float $v): int => (int)round(max(0.0, min(100.0, $v)));
     $progress = 0.0;
+    $chargeStartTs = $doneAtTs !== null ? $doneAtTs + EXCITED_HOURS * 3600 : null;
 
-    if ($completed) {
-        $status = 'completed';
+    if ($restDay) {
+        $status = 'rest_done';
         $progress = 100.0;
+        $completed = false;
+    } elseif ($doneAtTs !== null && $completed) {
+        if ($chargeStartTs !== null && $nextStartTs !== null && $nextStartTs > $chargeStartTs
+            && $nowTs >= $chargeStartTs) {
+            if ($nowTs < $nextStartTs) {
+                $status = 'charging';
+                $progress = (($nowTs - $chargeStartTs) / max(1, $nextStartTs - $chargeStartTs)) * 100;
+            } else {
+                $status = 'waiting';
+                $progress = 0.0;
+            }
+        } else {
+            $status = 'completed';
+            $progress = 100.0;
+        }
+    } elseif ($trainingToday && $nowTs < $todayStart) {
+        $status = 'waiting';
+        $progress = 0.0;
     } elseif ($trainingToday && $nowTs >= $todayStart && $nowTs <= $todayEnd) {
         $status = 'ongoing';
         $progress = (($todayEnd - $nowTs) / max(1, $todayEnd - $todayStart)) * 100;
     } else {
-        $status = $trainingToday ? 'cooldown' : 'rest';
+        $status = 'missed';
         $progress = 0.0;
     }
 
     return [
         'is_training_day' => $trainingToday,
+        'is_rest_day' => $restDay,
         'status' => $status,
         'progress' => $clamp($progress),
-        'completed' => $completed,
+        'completed' => $completed && $status === 'completed',
+        'day_completed' => $doneAtTs !== null && $completed,
         'window_start' => substr($startStr, 0, 5),
         'window_end' => substr($endStr, 0, 5),
+        'start_ts' => $todayStart,
+        'end_ts' => $todayEnd,
+        'now_ts' => $nowTs,
+        'done_at_ts' => $doneAtTs,
+        'charge_start_ts' => $chargeStartTs,
+        'next_start_ts' => $nextStartTs,
         'workout_days' => $days,
     ];
 }
 
-function compute_workout_window(PDO $pdo, int $uid, array $profile, ?bool $completedOverride = null, ?int $nowTs = null): array
+/** 当天时段内最早一次满足计划的训练时间戳；未完成返回 null */
+function workout_done_at(PDO $pdo, int $uid, string $date, ?string $planValue, string $startStr, string $endStr): ?int
 {
+    if ($planValue === 'rest') {
+        return null;
+    }
+    if ($planValue === null) {
+        $stmt = $pdo->prepare(
+            'SELECT MIN(performed_at) FROM workouts
+             WHERE user_id = ? AND DATE(performed_at) = ?
+               AND TIME(performed_at) >= ? AND TIME(performed_at) <= ?'
+        );
+        $stmt->execute([$uid, $date, $startStr, $endStr]);
+    } else {
+        $stmt = $pdo->prepare(
+            "SELECT MIN(performed_at) FROM workouts
+             WHERE user_id = ? AND type = 'strength' AND DATE(performed_at) = ? AND muscle_group = ?
+               AND TIME(performed_at) >= ? AND TIME(performed_at) <= ?"
+        );
+        $stmt->execute([$uid, $date, $planValue, $startStr, $endStr]);
+    }
+    $value = $stmt->fetchColumn();
+    return $value ? (int)strtotime((string)$value) : null;
+}
+
+/** 下一个非休息工作日（跳过周末和计划=休息的日期）的时段开始时间戳 */
+function next_active_window_start(PDO $pdo, int $uid, string $startStr, int $nowTs): ?int
+{
+    $base = strtotime(date('Y-m-d', $nowTs));
+    $stmt = $pdo->prepare('SELECT plan_value FROM workout_plans WHERE user_id = ? AND plan_date = ?');
+    for ($i = 1; $i <= 60; $i++) {
+        $dayTs = strtotime('+' . $i . ' day', $base);
+        $date = date('Y-m-d', $dayTs);
+        if (!is_training_day(DEFAULT_WORKOUT_DAYS, $date)) {
+            continue;
+        }
+        $stmt->execute([$uid, $date]);
+        $plan = $stmt->fetchColumn();
+        if ($plan === 'rest') {
+            continue;
+        }
+        return strtotime($date . ' ' . $startStr);
+    }
+    return null;
+}
+
+function compute_workout_window(
+    PDO $pdo,
+    int $uid,
+    array $profile,
+    ?bool $completedOverride = null,
+    ?int $nowTs = null,
+    ?string $planValue = null
+): array {
     $nowTs = $nowTs ?? time();
     $days = DEFAULT_WORKOUT_DAYS; // 每周规则固定：周一~周五
     $startStr = (string)($profile['workout_start'] ?? '09:00:00');
@@ -115,13 +208,23 @@ function compute_workout_window(PDO $pdo, int $uid, array $profile, ?bool $compl
         $endStr = '09:50:00';
     }
 
+    $today = date('Y-m-d', $nowTs);
+    $trainingToday = is_training_day($days, $today);
+    $restDay = !$trainingToday || $planValue === 'rest';
+
+    $doneAtTs = null;
+    $completed = false;
+    if (!$restDay) {
+        $doneAtTs = workout_done_at($pdo, $uid, $today, $planValue, $startStr, $endStr);
+        $completed = $doneAtTs !== null;
+    }
     if ($completedOverride !== null) {
         $completed = $completedOverride;
-    } else {
-        $stmt = $pdo->prepare('SELECT COUNT(*) FROM workouts WHERE user_id = ? AND DATE(performed_at) = ?');
-        $stmt->execute([$uid, date('Y-m-d', $nowTs)]);
-        $completed = (int)$stmt->fetchColumn() > 0;
+        if (!$completed) {
+            $doneAtTs = null;
+        }
     }
+    $nextStartTs = $restDay ? null : next_active_window_start($pdo, $uid, $startStr, $nowTs);
 
-    return workout_window_state($days, $startStr, $endStr, $completed, $nowTs);
+    return workout_window_state($days, $startStr, $endStr, $completed, $nowTs, $doneAtTs, $nextStartTs, $restDay);
 }
