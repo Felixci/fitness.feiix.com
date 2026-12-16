@@ -468,8 +468,8 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   text-decoration: none;
-  border: 2px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  border: none;
+  box-shadow: none;
 }
 
 .avatar img {
