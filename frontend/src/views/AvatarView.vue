@@ -1,9 +1,14 @@
 <script setup>
+import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import WorkoutRecorder from '../components/WorkoutRecorder.vue'
 import AvatarEditor from '../components/AvatarEditor.vue'
 
 const router = useRouter()
+
+onMounted(() => {
+  window.scrollTo(0, 0)
+})
 </script>
 
 <template>

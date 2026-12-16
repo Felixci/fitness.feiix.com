@@ -108,8 +108,8 @@ onBeforeUnmount(clearPreview)
     </div>
 
     <div class="avatar-preview">
+      <span class="avatar-fallback">{{ userInitial }}</span>
       <img v-if="previewUrl || avatarUrl" :src="previewUrl || avatarUrl" alt="头像" />
-      <span v-else>{{ userInitial }}</span>
     </div>
     <p class="username">{{ auth.user?.username || '' }}</p>
 
@@ -181,6 +181,7 @@ onBeforeUnmount(clearPreview)
 }
 
 .avatar-preview {
+  position: relative;
   width: 112px;
   height: 112px;
   margin: 0 auto;
@@ -195,7 +196,17 @@ onBeforeUnmount(clearPreview)
   justify-content: center;
 }
 
+.avatar-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .avatar-preview img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;

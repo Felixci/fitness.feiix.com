@@ -197,8 +197,8 @@ onUnmounted(() => {
         </p>
       </div>
       <router-link class="avatar" :to="{ name: 'avatar' }" aria-label="头像与打卡">
+        <span class="avatar-fallback">{{ userInitial }}</span>
         <img v-if="avatarUrl" :src="avatarUrl" alt="头像" />
-        <span v-else>{{ userInitial }}</span>
       </router-link>
     </header>
 
@@ -455,6 +455,7 @@ onUnmounted(() => {
 }
 
 .avatar {
+  position: relative;
   width: 44px;
   height: 44px;
   flex-shrink: 0;
@@ -525,7 +526,17 @@ onUnmounted(() => {
   margin: 20px 0;
 }
 
+.avatar-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .avatar img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
