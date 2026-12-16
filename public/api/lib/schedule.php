@@ -79,7 +79,9 @@ function workout_window_state(
     int $nowTs,
     ?int $doneAtTs = null,
     ?int $nextStartTs = null,
-    bool $restDay = false
+    bool $restDay = false,
+    ?int $preChargeStartTs = null,
+    bool $preWindowCharge = false
 ): array {
     $today = date('Y-m-d', $nowTs);
     $todayStart = strtotime($today . ' ' . $startStr);
@@ -114,8 +116,16 @@ function workout_window_state(
             $progress = 100.0;
         }
     } elseif ($trainingToday && $nowTs < $todayStart) {
-        $status = 'waiting';
-        $progress = 0.0;
+        // 时段开始前：等待充能（前一天完成后 4h 延续而来，或当天 0:00 起）
+        $origin = $preChargeStartTs ?? strtotime($today . ' 00:00:00');
+        $nextStartTs = $todayStart;
+        $chargeStartTs = $origin;
+        $status = $preWindowCharge ? 'charging' : 'waiting';
+        if ($todayStart > $origin && $nowTs >= $origin) {
+            $progress = (($nowTs - $origin) / ($todayStart - $origin)) * 100;
+        } else {
+            $progress = 100.0;
+        }
     } elseif ($trainingToday && $nowTs >= $todayStart && $nowTs <= $todayEnd) {
         $status = 'ongoing';
         $progress = (($todayEnd - $nowTs) / max(1, $todayEnd - $todayStart)) * 100;
@@ -139,6 +149,7 @@ function workout_window_state(
         'done_at_ts' => $doneAtTs,
         'charge_start_ts' => $chargeStartTs,
         'next_start_ts' => $nextStartTs,
+        'pre_window_charge' => $preWindowCharge,
         'workout_days' => $days,
     ];
 }
@@ -189,6 +200,29 @@ function next_active_window_start(PDO $pdo, int $uid, string $startStr, int $now
     return null;
 }
 
+/** 最近一个有效训练日（工作日且计划≠休息）的完成情况，跳过周末和休息日 */
+function previous_active_day_done(PDO $pdo, int $uid, string $startStr, string $endStr, int $nowTs): ?array
+{
+    $base = strtotime(date('Y-m-d', $nowTs));
+    $stmt = $pdo->prepare('SELECT plan_value FROM workout_plans WHERE user_id = ? AND plan_date = ?');
+    for ($i = 1; $i <= 60; $i++) {
+        $dayTs = strtotime('-' . $i . ' day', $base);
+        $date = date('Y-m-d', $dayTs);
+        if (!is_training_day(DEFAULT_WORKOUT_DAYS, $date)) {
+            continue;
+        }
+        $stmt->execute([$uid, $date]);
+        $plan = $stmt->fetchColumn();
+        $planValue = ($plan === false || $plan === null) ? null : (string)$plan;
+        if ($planValue === 'rest') {
+            continue;
+        }
+        $doneAt = workout_done_at($pdo, $uid, $date, $planValue, $startStr, $endStr);
+        return ['date' => $date, 'plan' => $planValue, 'done_at_ts' => $doneAt];
+    }
+    return null;
+}
+
 function compute_workout_window(
     PDO $pdo,
     int $uid,
@@ -207,8 +241,14 @@ function compute_workout_window(
     if ($endStr === '') {
         $endStr = '09:50:00';
     }
-
     $today = date('Y-m-d', $nowTs);
+    $dayStartTs = strtotime($today . ' 00:00:00');
+    // 时段无效（结束不晚于开始）时回退默认
+    if (strtotime($today . ' ' . $endStr) <= strtotime($today . ' ' . $startStr)) {
+        $startStr = '09:00:00';
+        $endStr = '09:50:00';
+    }
+    $todayStartTs = strtotime($today . ' ' . $startStr);
     $trainingToday = is_training_day($days, $today);
     $restDay = !$trainingToday || $planValue === 'rest';
 
@@ -226,5 +266,30 @@ function compute_workout_window(
     }
     $nextStartTs = $restDay ? null : next_active_window_start($pdo, $uid, $startStr, $nowTs);
 
-    return workout_window_state($days, $startStr, $endStr, $completed, $nowTs, $doneAtTs, $nextStartTs, $restDay);
+    // 时段开始前：默认当天 0:00 起充能；若上一有效训练日完成且「完成+4h」早于今日开始，则延续前一天的充能进度
+    $preWindowCharge = false;
+    $preChargeStartTs = $dayStartTs;
+    if (!$restDay && !$completed && $nowTs < $todayStartTs) {
+        $prev = previous_active_day_done($pdo, $uid, $startStr, $endStr, $nowTs);
+        if ($prev !== null && $prev['done_at_ts'] !== null) {
+            $prevChargeStart = (int)$prev['done_at_ts'] + EXCITED_HOURS * 3600;
+            if ($prevChargeStart < $todayStartTs) {
+                $preWindowCharge = true;
+                $preChargeStartTs = $prevChargeStart;
+            }
+        }
+    }
+
+    return workout_window_state(
+        $days,
+        $startStr,
+        $endStr,
+        $completed,
+        $nowTs,
+        $doneAtTs,
+        $nextStartTs,
+        $restDay,
+        $preChargeStartTs,
+        $preWindowCharge
+    );
 }

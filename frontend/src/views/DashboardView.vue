@@ -98,10 +98,21 @@ const liveWindow = computed(() => {
     return { ...w, status: 'completed', progress: 100, completed: true }
   }
 
-  // 工作日未完成：开始前等待 / 时段内递减 / 时段结束哭脸破碎条
+  // 工作日未完成：开始前等待充能 / 时段内递减 / 时段结束哭脸破碎条
   if (now !== null && w.start_ts && w.end_ts && w.end_ts > w.start_ts) {
     if (now < w.start_ts) {
-      return { ...w, status: 'waiting', progress: 0, completed: false }
+      const origin = w.charge_start_ts ? Number(w.charge_start_ts) : null
+      const target = w.next_start_ts ? Number(w.next_start_ts) : Number(w.start_ts)
+      let pct = 0
+      if (origin && target > origin) {
+        pct = ((now - origin) / (target - origin)) * 100
+      }
+      return {
+        ...w,
+        status: w.pre_window_charge ? 'charging' : 'waiting',
+        progress: Math.round(Math.max(0, Math.min(100, pct)) * 100) / 100,
+        completed: false,
+      }
     }
     if (now <= w.end_ts) {
       const pct = ((w.end_ts - now) / (w.end_ts - w.start_ts)) * 100
@@ -349,7 +360,8 @@ onUnmounted(() => {
                       'flow-right':
                         liveWindow.status === 'completed' ||
                         liveWindow.status === 'charging' ||
-                        liveWindow.status === 'rest_done',
+                        liveWindow.status === 'rest_done' ||
+                        liveWindow.status === 'waiting',
                       'flow-left': liveWindow.status === 'ongoing',
                     }"
                     :style="{
