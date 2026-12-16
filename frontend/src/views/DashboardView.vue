@@ -13,12 +13,35 @@ const meta = {
   focus: { name: '专注', icon: '◎', color: '#a07cf5' },
 }
 
+const RING_R = 31
+const RING_C = 2 * Math.PI * RING_R
+
+function ringDashOffset(progress) {
+  const p = Math.max(0, Math.min(100, Number(progress) || 0))
+  return RING_C * (1 - p / 100)
+}
+
+function lighten(hex, ratio = 0.6) {
+  const n = parseInt(String(hex).replace('#', ''), 16)
+  const r = (n >> 16) & 255
+  const g = (n >> 8) & 255
+  const b = n & 255
+  const mix = (c) => Math.round(c + (255 - c) * ratio)
+  return `rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`
+}
+
+const prefersReducedMotion = ref(false)
+
 const levelText = { low: '低', medium: '中', high: '高' }
 const fatLevelText = { low: '低', medium: '中', high: '高' }
 
 const stats = computed(() => {
   if (!data.value) return []
-  return data.value.attributes.map((a) => ({ ...a, ...meta[a.type] }))
+  return data.value.attributes.map((a) => ({
+    ...a,
+    ...meta[a.type],
+    lightColor: lighten(meta[a.type].color),
+  }))
 })
 
 const metrics = computed(() => data.value?.metrics || null)
@@ -48,6 +71,9 @@ function fmt(value, suffix = '') {
 }
 
 onMounted(async () => {
+  if (window.matchMedia) {
+    prefersReducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  }
   try {
     const res = await http.get('/api/dashboard.php')
     data.value = res.data
@@ -85,7 +111,7 @@ onMounted(async () => {
           <h2 class="section-title">健身</h2>
           <div class="stats">
             <router-link
-              v-for="s in stats"
+              v-for="(s, idx) in stats"
               :key="s.type"
               class="stat-card"
               :to="{ name: 'attr', params: { type: s.type } }"
@@ -98,10 +124,53 @@ onMounted(async () => {
                 <div
                   class="ring"
                   :title="`${s.effective_xp}${s.next_threshold ? ' / ' + s.next_threshold : ' · 满级'} XP`"
-                  :style="{
-                    background: `conic-gradient(${s.color} ${s.progress}%, #2a2a35 0)`,
-                  }"
                 >
+                  <svg class="ring-svg" viewBox="0 0 72 72" aria-hidden="true">
+                    <defs>
+                      <linearGradient
+                        :id="`ringGrad-${s.type}`"
+                        gradientUnits="userSpaceOnUse"
+                        x1="0"
+                        y1="0"
+                        x2="72"
+                        y2="72"
+                      >
+                        <stop offset="0%" :stop-color="s.color" />
+                        <stop offset="50%" :stop-color="s.lightColor" />
+                        <stop offset="100%" :stop-color="s.color" />
+                        <animateTransform
+                          v-if="!prefersReducedMotion"
+                          attributeName="gradientTransform"
+                          type="rotate"
+                          from="0 36 36"
+                          to="360 36 36"
+                          dur="7s"
+                          repeatCount="indefinite"
+                        />
+                      </linearGradient>
+                    </defs>
+                    <circle
+                      class="ring-track"
+                      cx="36"
+                      cy="36"
+                      :r="RING_R"
+                      fill="none"
+                      stroke="#2a2a35"
+                      stroke-width="6"
+                    />
+                    <circle
+                      class="ring-arc"
+                      cx="36"
+                      cy="36"
+                      :r="RING_R"
+                      fill="none"
+                      :stroke="`url(#ringGrad-${s.type})`"
+                      stroke-width="6"
+                      stroke-linecap="round"
+                      :stroke-dasharray="RING_C"
+                      :stroke-dashoffset="ringDashOffset(s.progress)"
+                    />
+                  </svg>
                   <div class="ring-inner" :style="{ color: s.color }">{{ s.icon }}</div>
                 </div>
               </div>
@@ -146,7 +215,11 @@ onMounted(async () => {
                 <div class="window-bar">
                   <div
                     class="window-fill"
-                    :style="{ width: workoutWindow.progress + '%', background: s.color }"
+                    :class="{
+                      'flow-right': workoutWindow.status === 'completed',
+                      'flow-left': workoutWindow.status === 'ongoing',
+                    }"
+                    :style="{ width: workoutWindow.progress + '%', backgroundColor: s.color }"
                   ></div>
                 </div>
               </div>
@@ -389,6 +462,47 @@ onMounted(async () => {
   height: 100%;
   border-radius: 999px;
   transition: width 0.3s ease;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.22) 0 8px,
+    rgba(255, 255, 255, 0) 8px 16px
+  );
+  background-size: 16px 100%;
+  background-repeat: repeat-x;
+}
+
+/* 恢复中（已完成今日训练）：条纹向右流动 */
+.window-fill.flow-right {
+  animation: flow-right 1.2s linear infinite;
+}
+
+/* 健身时段内还没练：条纹向左流动 */
+.window-fill.flow-left {
+  animation: flow-left 1.2s linear infinite;
+}
+
+@keyframes flow-right {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 16px 0;
+  }
+}
+
+@keyframes flow-left {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: -16px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .window-fill {
+    animation: none;
+  }
 }
 
 .stat-info {
@@ -408,18 +522,29 @@ onMounted(async () => {
 }
 
 .ring {
+  position: relative;
   width: 72px;
   height: 72px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   flex-shrink: 0;
 }
 
+.ring-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  transform: rotate(-90deg);
+}
+
+.ring-arc {
+  transition: stroke-dashoffset 0.3s ease;
+}
+
 .ring-inner {
-  width: 58px;
-  height: 58px;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
   background: var(--card);
   display: flex;
@@ -527,8 +652,8 @@ onMounted(async () => {
   }
 
   .ring-inner {
-    width: 68px;
-    height: 68px;
+    width: 62px;
+    height: 62px;
     font-size: 26px;
   }
 }
