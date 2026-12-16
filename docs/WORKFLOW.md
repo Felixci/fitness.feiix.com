@@ -66,26 +66,37 @@ git branch -d feature/xxx
 ## 版本与发布
 
 - 版本号格式 `v0.x.y`（测试阶段）
-- **每次功能合并进 main 后递增小版本**（如 v0.1.1 / v0.2.0），同步写 `CHANGELOG.md`
-- 合并后打标签：`git tag -a v0.x.y -m "说明" && git push origin v0.x.y`
+- 递增规则：
+  - **小改动 / 修 bug** → 末位 +1（如 v0.1.1、v0.1.2）
+  - **较大功能阶段** → 中位 +1（如 v0.2.0、v0.3.0）
+- 每次合并进 main 后同步更新 `CHANGELOG.md` 并打标签：
+
+```bash
+git tag -a v0.1.1 -m "说明"
+git push origin v0.1.1
+```
+
+## 在 GitHub 网页创建 PR（不需要 gh CLI）
+
+1. 功能分支推送后，打开仓库首页，点顶部 **Compare & pull request**
+2. 填写标题/说明 → **Create pull request**
+3. 等待 CI（`.github/workflows/ci.yml`：PHP 语法检查 + 前端构建）变绿
+4. 点 **Squash and merge** → **Confirm squash and merge**
+5. 点 **Delete branch**
+6. 本地同步并清理：
+
+```bash
+git switch main
+git pull
+git branch -d feature/xxx
+```
+
+> gh CLI 是可选工具，不安装也完全不影响流程。
 
 ## 自动检查（GitHub Actions）
 
-- `.github/workflows/ci.yml`：PR 时自动跑 PHP 8.2 语法检查 + 前端 `npm ci && npm run build`
-- PR 页面显示检查结果，通过后再合并
-
-## 使用 gh CLI 操作 PR
-
-```bash
-# 功能分支推送后创建 PR
-gh pr create --base main --fill
-
-# 查看 PR 检查状态
-gh pr checks
-
-# Squash 合并并删除分支
-gh pr merge --squash --delete-branch
-```
+- `.github/workflows/ci.yml`：PR 时自动运行 PHP 8.2 语法检查 + 前端 `npm ci && npm run build`
+- PR 页面显示检查结果，**通过后再合并**
 
 ## 建议开启的 GitHub 设置
 
