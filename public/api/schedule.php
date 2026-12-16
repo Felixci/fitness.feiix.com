@@ -49,6 +49,9 @@ if ($method === 'PUT') {
     if (!valid_schedule_time($start) || !valid_schedule_time($end)) {
         json_out(['error' => '时段格式应为 HH:MM'], 422);
     }
+    if ($end <= $start) {
+        json_out(['error' => '结束时间必须晚于开始时间'], 422);
+    }
 
     $days = array_key_exists('workout_days', $in)
         ? normalize_workout_days_input($in['workout_days'])

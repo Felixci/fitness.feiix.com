@@ -53,6 +53,12 @@ const todayCompleted = ref(false)
 const scheduleSaving = ref(false)
 const scheduleMessage = ref('')
 const scheduleError = ref('')
+const scheduleInvalid = computed(
+  () =>
+    !!scheduleForm.workout_start &&
+    !!scheduleForm.workout_end &&
+    scheduleForm.workout_end <= scheduleForm.workout_start
+)
 
 function applySchedule(schedule) {
   if (!schedule) return
@@ -83,6 +89,10 @@ function togglePlan(value) {
 async function saveSchedule() {
   scheduleError.value = ''
   scheduleMessage.value = ''
+  if (scheduleInvalid.value) {
+    scheduleError.value = '结束时间必须晚于开始时间'
+    return
+  }
   scheduleSaving.value = true
   try {
     const [schedRes, planRes] = await Promise.all([
@@ -97,6 +107,7 @@ async function saveSchedule() {
     applySchedule(schedRes.data.schedule)
     applyPlan(planRes.data)
     scheduleMessage.value = '已保存'
+    router.push({ name: 'dashboard' })
   } catch (e) {
     scheduleError.value = e?.response?.data?.error || '保存失败'
   } finally {
@@ -253,9 +264,16 @@ onMounted(async () => {
             ≥4 天（最多休 1 天），周末不要求。未达标每周一结算：每少 1 天力量 XP −5%（上限
             20%）。
           </p>
-          <p v-if="scheduleError" class="error">{{ scheduleError }}</p>
-          <p v-if="scheduleMessage" class="success">{{ scheduleMessage }}</p>
-          <button class="save-btn" type="button" :disabled="scheduleSaving" @click="saveSchedule">
+          <p v-if="scheduleError || scheduleInvalid" class="error">
+            {{ scheduleError || '结束时间必须晚于开始时间' }}
+          </p>
+          <p v-else-if="scheduleMessage" class="success">{{ scheduleMessage }}</p>
+          <button
+            class="save-btn"
+            type="button"
+            :disabled="scheduleSaving || scheduleInvalid"
+            @click="saveSchedule"
+          >
             {{ scheduleSaving ? '保存中…' : '保存时段' }}
           </button>
         </section>

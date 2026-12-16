@@ -59,8 +59,6 @@ let refreshTimer = null
 let refreshing = false
 
 const EXCITED_SECONDS = 4 * 3600
-const REST_COLOR = '#57d6b0'
-const BROKEN_PIECES = [17, 24, 20, 15]
 
 const liveWindow = computed(() => {
   const w = workoutWindow.value
@@ -129,13 +127,8 @@ const liveWindow = computed(() => {
 })
 
 function windowIconColor(w, color) {
-  if (w.status === 'rest_done') return REST_COLOR
   if (w.status === 'completed') return color
   return 'var(--muted)'
-}
-
-function windowFillColor(w, color) {
-  return w.status === 'rest_done' ? REST_COLOR : color
 }
 const balanceLabel = computed(
   () =>
@@ -297,76 +290,71 @@ onUnmounted(() => {
               <div v-if="s.type === 'strength' && liveWindow" class="window-box">
                 <div class="window-head">
                   <span class="window-label">健身时段</span>
-                  <span class="window-icon" :style="{ color: windowIconColor(liveWindow, s.color) }">
-                    <svg
-                      v-if="liveWindow.status === 'completed' || liveWindow.status === 'rest_done'"
-                      viewBox="0 0 24 24"
-                      width="14"
-                      height="14"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2.4"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M4 12.5l5 5L20 6.5" />
-                    </svg>
-                    <svg
-                      v-else-if="liveWindow.status === 'missed'"
-                      viewBox="0 0 24 24"
-                      width="14"
-                      height="14"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.8"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <circle cx="12" cy="12" r="9" />
-                      <path d="M8.5 14.5c1-1.4 2.1-2 3.5-2s2.5.6 3.5 2" />
-                      <path d="M8.5 9.5l1.5 1M15.5 9.5L14 10.5" />
-                    </svg>
-                    <svg
-                      v-else
-                      viewBox="0 0 24 24"
-                      width="14"
-                      height="14"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.8"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9" />
-                    </svg>
+                  <span class="window-right">
+                    <span class="window-status" v-if="liveWindow.status === 'completed'" :style="{ color: s.color }">
+                      已完成
+                    </span>
+                    <span class="window-status" v-else-if="liveWindow.status === 'rest_done'">休息日</span>
+                    <span class="window-status" v-else-if="liveWindow.status === 'missed'">已错过</span>
+                    <span class="window-icon" :style="{ color: windowIconColor(liveWindow, s.color) }">
+                      <svg
+                        v-if="liveWindow.status === 'completed' || liveWindow.status === 'rest_done'"
+                        viewBox="0 0 24 24"
+                        width="14"
+                        height="14"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.4"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M4 12.5l5 5L20 6.5" />
+                      </svg>
+                      <svg
+                        v-else-if="liveWindow.status === 'missed'"
+                        viewBox="0 0 24 24"
+                        width="18"
+                        height="18"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M8.5 14.5c1-1.4 2.1-2 3.5-2s2.5.6 3.5 2" />
+                        <path d="M8.5 9.5l1.5 1M15.5 9.5L14 10.5" />
+                      </svg>
+                      <svg
+                        v-else
+                        viewBox="0 0 24 24"
+                        width="14"
+                        height="14"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9" />
+                      </svg>
+                    </span>
                   </span>
                 </div>
-                <div class="window-bar" :class="{ broken: liveWindow.status === 'missed' }">
-                  <template v-if="liveWindow.status === 'missed'">
-                    <span
-                      v-for="(w, i) in BROKEN_PIECES"
-                      :key="i"
-                      class="broken-piece"
-                      :style="{ width: w + '%', backgroundColor: s.color }"
-                    ></span>
-                  </template>
+                <div class="window-bar">
                   <div
-                    v-else
                     class="window-fill"
                     :class="{
                       'flow-right':
-                        liveWindow.status === 'completed' ||
-                        liveWindow.status === 'charging' ||
-                        liveWindow.status === 'rest_done' ||
-                        liveWindow.status === 'waiting',
+                        liveWindow.status === 'charging' || liveWindow.status === 'waiting',
                       'flow-left': liveWindow.status === 'ongoing',
                     }"
                     :style="{
                       width: liveWindow.progress + '%',
-                      backgroundColor: windowFillColor(liveWindow, s.color),
+                      backgroundColor: s.color,
                     }"
                   ></div>
                 </div>
@@ -592,6 +580,19 @@ onUnmounted(() => {
   color: var(--muted);
 }
 
+.window-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 18px;
+}
+
+.window-status {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1;
+}
+
 .window-icon {
   display: inline-flex;
   align-items: center;
@@ -627,27 +628,6 @@ onUnmounted(() => {
 /* 健身时段内还没练：条纹向左流动 */
 .window-fill.flow-left {
   animation: flow-left 1.2s linear infinite;
-}
-
-/* 未完成：破碎的进度条 */
-.window-bar.broken {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  background: transparent;
-  overflow: visible;
-}
-
-.broken-piece {
-  display: block;
-  height: 10px;
-  border-radius: 2px;
-  opacity: 0.75;
-  clip-path: polygon(0 0, 100% 0, 92% 42%, 100% 100%, 0 100%, 7% 58%);
-}
-
-.window-bar.broken .broken-piece:nth-child(even) {
-  clip-path: polygon(6% 0, 100% 0, 94% 55%, 100% 100%, 0 100%, 8% 45%);
 }
 
 @keyframes flow-right {
