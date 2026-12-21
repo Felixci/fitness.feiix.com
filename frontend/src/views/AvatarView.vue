@@ -14,7 +14,9 @@ const tab = ref('strength')
 const exercises = ref([])
 const muscleGroups = ref({})
 const profile = ref(null)
-const history = ref([])
+// 服务端返回的摘要：各肌群/高强度有氧最近训练时间 + 各类型按日已得 XP（替代原 100 条历史）
+const recovery = ref({ strength: {}, cardio_high: null })
+const xpByTypeDate = ref({ strength: {}, cardio: {}, focus: {} })
 const formError = ref('')
 const submitting = ref(false)
 const result = ref(null)
@@ -125,19 +127,17 @@ const recoveryInfo = computed(() => {
   if (tab.value === 'strength') {
     const ex = selectedExercise.value
     if (!ex) return { multiplier: 1, hours: null, same_session: false }
-    const last = history.value.find(
-      (w) => w.type === 'strength' && w.muscle_group === ex.muscle_group
-    )
-    if (!last) return { multiplier: 1, hours: null, same_session: false }
-    const h = hoursSince(last.performed_at)
+    const lastAt = recovery.value.strength?.[ex.muscle_group]
+    if (!lastAt) return { multiplier: 1, hours: null, same_session: false }
+    const h = hoursSince(lastAt)
     if (h < 3) return { multiplier: 1, hours: h, same_session: true }
     const multiplier = h < 24 ? 0.5 : h < 48 ? 0.75 : 1
     return { multiplier, hours: h, same_session: false }
   }
   if (tab.value === 'cardio' && form.intensity === 'high') {
-    const last = history.value.find((w) => w.type === 'cardio' && w.intensity === 'high')
-    if (!last) return { multiplier: 1, hours: null, same_session: false }
-    const h = hoursSince(last.performed_at)
+    const lastAt = recovery.value.cardio_high
+    if (!lastAt) return { multiplier: 1, hours: null, same_session: false }
+    const h = hoursSince(lastAt)
     const multiplier = h < 24 ? 0.5 : h < 48 ? 0.75 : 1
     return { multiplier, hours: h, same_session: false }
   }
@@ -166,9 +166,7 @@ function todayStr() {
 
 const dailyRemaining = computed(() => {
   const today = todayStr()
-  const used = history.value
-    .filter((w) => w.type === tab.value && String(w.performed_at).slice(0, 10) === today)
-    .reduce((sum, w) => sum + (Number(w.xp_awarded) || 0), 0)
+  const used = Number(xpByTypeDate.value?.[tab.value]?.[today]) || 0
   return Math.max(0, 120 - used)
 })
 
@@ -189,7 +187,8 @@ async function refreshCheckinData() {
   exercises.value = data.exercises || []
   muscleGroups.value = data.muscle_groups || {}
   profile.value = data.profile || null
-  history.value = data.workouts || []
+  recovery.value = data.recovery || { strength: {}, cardio_high: null }
+  xpByTypeDate.value = data.xp_by_type_date || { strength: {}, cardio: {}, focus: {} }
   ensureSelection()
 }
 

@@ -22,6 +22,11 @@
 - 移除 axios 依赖，`frontend/src/api/http.js` 改为原生 fetch 轻量封装（保留 `{ data }` 返回结构与 `{ response: { status, data } }` 错误结构、15 秒超时、同源 cookie、FormData 上传）
 - 首屏入口 JS 从 163.1KB（gzip 62KB）降至 103.7KB（gzip 40.4KB）；加上首页 chunk 后首屏 JS gzip 约 45KB（优化前为 84.6KB，减少约 47%）
 
+### 其他（P4）
+- 头像页接口 `/api/checkin.php` GET 瘦身：不再返回最近 100 条训练历史，改为 `recovery`（各肌群 / 高强度有氧最近一次训练时间）与 `xp_by_type_date`（按类型 + 日期汇总的已得 XP）；恢复折扣与每日剩余 XP 预览结果不变，响应体积从约 20–25KB 降到约 1KB
+- `workouts.php` 与 `checkin.php` 的重复训练结算逻辑合并到 `lib/training.php` 的 `record_workout()`，接口行为与返回结构不变
+- Service Worker 缓存升级至 `fitness-shell-v5`；入口页版本变化时自动清理缓存中不再被引用的旧 `/assets/*` 构建产物，避免多次发版后缓存堆积
+
 ## v0.2.0 - 2026-12-16（测试版）
 
 首页体验优化 + 头像/打卡模块。
