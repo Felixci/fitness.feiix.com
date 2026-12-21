@@ -98,7 +98,8 @@ const strengthPreview = computed(() => {
       kcal = Math.round(sets * 9)
     } else if (w > 0) {
       const pct = 100 / (1 + reps / 30)
-      kcal = Math.round(sets * reps * kcalPerRep(pct) * (ex.is_compound ? 1.1 : 0.9))
+      const loadFactor = weight.value > 0 ? Math.max(0.5, Math.min(2.0, w / (0.6 * weight.value))) : 1
+      kcal = Math.round(sets * reps * kcalPerRep(pct) * (ex.is_compound ? 1.1 : 0.9) * loadFactor)
     }
   }
   const load = isBw ? weight.value * 0.6 : w

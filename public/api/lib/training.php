@@ -139,7 +139,13 @@ function strength_kcal(int $sets, int $reps, float $weightKg, float $bodyWeightK
     $pct = $oneRm > 0 ? $weightKg / $oneRm * 100 : 0.0;
     $kcalPerRep = kcal_per_rep_from_intensity($pct);
     $factor = $isCompound ? 1.1 : 0.9;
-    return (int)round($sets * $reps * $kcalPerRep * $factor);
+    // 负荷系数：以 0.6 × 体重为基准负重（1.0），限制在 0.5–2.0，
+    // 让相同组数/次数下更重的重量消耗更多（相对强度 pct 只由次数决定）。
+    $loadFactor = 1.0;
+    if ($bodyWeightKg > 0) {
+        $loadFactor = max(0.5, min(2.0, $weightKg / (0.6 * $bodyWeightKg)));
+    }
+    return (int)round($sets * $reps * $kcalPerRep * $factor * $loadFactor);
 }
 
 function strength_xp(int $sets, int $reps, float $weightKg, float $bodyWeightKg, bool $isBodyweight): int
