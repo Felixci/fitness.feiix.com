@@ -149,7 +149,6 @@ async function save() {
             </select>
           </label>
         </div>
-        <router-link class="body-link" :to="{ name: 'body' }">→ 记录体重 / 查看身体数据</router-link>
       </section>
 
       <section class="card">
@@ -291,18 +290,6 @@ async function save() {
 
 .field input[readonly] {
   color: var(--muted);
-}
-
-.body-link {
-  display: inline-block;
-  margin-top: 4px;
-  color: var(--pink);
-  font-size: 13px;
-  text-decoration: none;
-}
-
-.body-link:hover {
-  text-decoration: underline;
 }
 
 .metrics {

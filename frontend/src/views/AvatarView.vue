@@ -371,6 +371,7 @@ onBeforeUnmount(clearPreview)
   <div class="avatar-page">
     <header class="page-header">
       <button class="back" type="button" @click="router.push({ name: 'dashboard' })">← 返回</button>
+      <router-link class="body-link" :to="{ name: 'body' }">身体数据 →</router-link>
     </header>
 
     <p v-if="loading" class="hint">加载中…</p>
@@ -578,6 +579,8 @@ onBeforeUnmount(clearPreview)
 .page-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 20px;
 }
 
@@ -592,6 +595,21 @@ onBeforeUnmount(clearPreview)
 
 .back:hover {
   color: var(--text);
+}
+
+.body-link {
+  color: var(--pink);
+  font-size: 13px;
+  text-decoration: none;
+  padding: 6px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--card);
+  white-space: nowrap;
+}
+
+.body-link:hover {
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .card {
