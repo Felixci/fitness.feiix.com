@@ -12,6 +12,8 @@ const StatsView = () => import('../views/StatsView.vue')
 const AttributeView = () => import('../views/AttributeView.vue')
 const AttributeMoreView = () => import('../views/AttributeMoreView.vue')
 const AvatarView = () => import('../views/AvatarView.vue')
+const BodyTypeGuideView = () => import('../views/BodyTypeGuideView.vue')
+const EnergyBalanceGuideView = () => import('../views/EnergyBalanceGuideView.vue')
 
 const routes = [
   { path: '/', name: 'dashboard', component: DashboardView, meta: { requiresAuth: true } },
@@ -25,6 +27,8 @@ const routes = [
   { path: '/stats', name: 'stats', component: StatsView, meta: { requiresAuth: true } },
   { path: '/attr/:type', name: 'attr', component: AttributeView, meta: { requiresAuth: true } },
   { path: '/attr/:type/more', name: 'attr-more', component: AttributeMoreView, meta: { requiresAuth: true } },
+  { path: '/guide/body-type', name: 'guide-body', component: BodyTypeGuideView, meta: { requiresAuth: true } },
+  { path: '/guide/energy-balance', name: 'guide-energy', component: EnergyBalanceGuideView, meta: { requiresAuth: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 

@@ -68,6 +68,53 @@ function balance_status(?float $balance): ?string
     return 'balanced';
 }
 
+/**
+ * 今日热量平衡快照（dashboard.php 与 guide.php 共用，返回结构与口径保持一致）。
+ * 今日有饮食明细用明细合计，否则用饮食画像基线估算；都没有则 intake 为 null。
+ */
+function nutrition_snapshot(PDO $pdo, int $uid, ?int $tdee): array
+{
+    $today = date('Y-m-d');
+    $todayStart = $today . ' 00:00:00';
+    $tomorrowStart = date('Y-m-d', strtotime('+1 day')) . ' 00:00:00';
+
+    $stmt = $pdo->prepare(
+        'SELECT COUNT(*) AS cnt, COALESCE(SUM(kcal), 0) AS kcal, COALESCE(SUM(protein_g), 0) AS protein
+         FROM meals WHERE user_id = ? AND eaten_at >= ? AND eaten_at < ?'
+    );
+    $stmt->execute([$uid, $todayStart, $tomorrowStart]);
+    $mealRow = $stmt->fetch() ?: ['cnt' => 0, 'kcal' => 0, 'protein' => 0];
+    $recordedCount = (int)$mealRow['cnt'];
+
+    $dietProfile = diet_profile_fetch($pdo, $uid);
+
+    if ($recordedCount > 0) {
+        $intakeKcal = (int)$mealRow['kcal'];
+        $intakeProtein = round((float)$mealRow['protein'], 1);
+        $intakeSource = 'recorded';
+    } elseif ($dietProfile['configured']) {
+        $intakeKcal = (int)$dietProfile['baseline_kcal'];
+        $intakeProtein = (float)$dietProfile['baseline_protein_g'];
+        $intakeSource = 'estimated';
+    } else {
+        $intakeKcal = null;
+        $intakeProtein = null;
+        $intakeSource = 'none';
+    }
+
+    $balanceKcal = ($intakeKcal !== null && $tdee !== null) ? $intakeKcal - $tdee : null;
+
+    return [
+        'intake_kcal' => $intakeKcal,
+        'intake_source' => $intakeSource,
+        'protein_g' => $intakeProtein,
+        'baseline_kcal' => $dietProfile['configured'] ? (int)$dietProfile['baseline_kcal'] : null,
+        'balance_kcal' => $balanceKcal,
+        'balance_status' => balance_status($balanceKcal === null ? null : (float)$balanceKcal),
+        'recorded_meals_today' => $recordedCount,
+    ];
+}
+
 function diet_normalize_datetime($value): string
 {
     if ($value === null || $value === '') {

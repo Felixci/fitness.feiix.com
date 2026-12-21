@@ -474,26 +474,32 @@ onUnmounted(() => {
         <section class="section">
           <h2 class="section-title">身体 &amp; 营养</h2>
           <div class="info-grid">
-            <div class="info-card">
-              <p class="info-label">运动型</p>
-              <p class="info-value">
-                {{ bodyType?.label || '待完善资料' }}
-                <span v-if="bodyType?.label" class="sub">
-                  （肌肉{{ levelText[bodyType.muscle_level] }} · 体脂{{ fatLevelText[bodyType.fat_level] }}）
-                </span>
-              </p>
-            </div>
-            <div class="info-card">
-              <p class="info-label">热量平衡</p>
-              <p v-if="!nutrition || nutrition.intake_source === 'none'" class="info-value">尚未设置饮食画像</p>
-              <template v-else-if="nutrition.balance_kcal !== null">
+            <router-link class="info-card info-link" :to="{ name: 'guide-body' }">
+              <div class="info-main">
+                <p class="info-label">运动型</p>
                 <p class="info-value">
-                  {{ balanceLabel }} · 摄入 {{ nutrition.intake_kcal }} / 消耗 {{ metrics?.tdee_kcal }} kcal
+                  {{ bodyType?.label || '待完善资料' }}
+                  <span v-if="bodyType?.label" class="sub">
+                    （肌肉{{ levelText[bodyType.muscle_level] }} · 体脂{{ fatLevelText[bodyType.fat_level] }}）
+                  </span>
                 </p>
-                <p class="info-sub">来源：{{ intakeSourceLabel }}</p>
-              </template>
-              <p v-else class="info-value">—</p>
-            </div>
+              </div>
+              <span class="info-arrow" aria-hidden="true">›</span>
+            </router-link>
+            <router-link class="info-card info-link" :to="{ name: 'guide-energy' }">
+              <div class="info-main">
+                <p class="info-label">热量平衡</p>
+                <p v-if="!nutrition || nutrition.intake_source === 'none'" class="info-value">尚未设置饮食画像</p>
+                <template v-else-if="nutrition.balance_kcal !== null">
+                  <p class="info-value">
+                    {{ balanceLabel }} · 摄入 {{ nutrition.intake_kcal }} / 消耗 {{ metrics?.tdee_kcal }} kcal
+                  </p>
+                  <p class="info-sub">来源：{{ intakeSourceLabel }}</p>
+                </template>
+                <p v-else class="info-value">—</p>
+              </div>
+              <span class="info-arrow" aria-hidden="true">›</span>
+            </router-link>
           </div>
         </section>
       </div>
@@ -974,6 +980,32 @@ onUnmounted(() => {
   margin-bottom: 12px;
 }
 
+.info-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.info-link:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.info-main {
+  min-width: 0;
+}
+
+.info-arrow {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+}
+
 .info-label {
   margin: 0 0 6px;
   font-size: 13px;
@@ -1158,6 +1190,12 @@ onUnmounted(() => {
     display: flex;
     flex-direction: column;
     justify-content: center;
+  }
+
+  .info-grid .info-link {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
   }
 
   .metrics-adv {

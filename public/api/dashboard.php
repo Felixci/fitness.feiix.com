@@ -103,32 +103,8 @@ $stmt->execute([$uid, $todayStart, $tomorrowStart]);
 $todayRow = $stmt->fetch() ?: ['count' => 0, 'minutes' => 0, 'kcal' => 0, 'in_window' => 0];
 
 // 今日饮食：有明细用明细，否则用画像基线估算
-$stmt = $pdo->prepare(
-    'SELECT COUNT(*) AS cnt, COALESCE(SUM(kcal), 0) AS kcal, COALESCE(SUM(protein_g), 0) AS protein
-     FROM meals WHERE user_id = ? AND eaten_at >= ? AND eaten_at < ?'
-);
-$stmt->execute([$uid, $todayStart, $tomorrowStart]);
-$mealRow = $stmt->fetch() ?: ['cnt' => 0, 'kcal' => 0, 'protein' => 0];
-$recordedCount = (int)$mealRow['cnt'];
-
-$dietProfile = diet_profile_fetch($pdo, $uid);
-
-if ($recordedCount > 0) {
-    $intakeKcal = (int)$mealRow['kcal'];
-    $intakeProtein = round((float)$mealRow['protein'], 1);
-    $intakeSource = 'recorded';
-} elseif ($dietProfile['configured']) {
-    $intakeKcal = (int)$dietProfile['baseline_kcal'];
-    $intakeProtein = (float)$dietProfile['baseline_protein_g'];
-    $intakeSource = 'estimated';
-} else {
-    $intakeKcal = null;
-    $intakeProtein = null;
-    $intakeSource = 'none';
-}
-
 $tdee = $metrics['tdee_kcal'];
-$balanceKcal = ($intakeKcal !== null && $tdee !== null) ? $intakeKcal - $tdee : null;
+$nutrition = nutrition_snapshot($pdo, $uid, $tdee === null ? null : (int)$tdee);
 
 json_out([
     'user' => ['id' => $uid, 'username' => $user['username'], 'avatar' => $user['avatar'] ?: null],
@@ -151,13 +127,5 @@ json_out([
         'kcal' => (int)$todayRow['kcal'],
         'in_window' => (bool)$todayRow['in_window'],
     ],
-    'nutrition' => [
-        'intake_kcal' => $intakeKcal,
-        'intake_source' => $intakeSource,
-        'protein_g' => $intakeProtein,
-        'baseline_kcal' => $dietProfile['configured'] ? (int)$dietProfile['baseline_kcal'] : null,
-        'balance_kcal' => $balanceKcal,
-        'balance_status' => balance_status($balanceKcal === null ? null : (float)$balanceKcal),
-        'recorded_meals_today' => $recordedCount,
-    ],
+    'nutrition' => $nutrition,
 ]);
