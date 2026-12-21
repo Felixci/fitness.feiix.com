@@ -67,3 +67,25 @@ img,
 svg {
   max-width: 100%;
 }
+
+/* 只允许纵向滑动：禁止双指缩放 / 双击放大（配合 viewport 与 main.js 的 Safari 手势拦截） */
+html,
+body {
+  touch-action: pan-y;
+}
+
+/* 手机端隐藏滚动条（桌面端保留滚动条） */
+@media (hover: none) and (pointer: coarse) {
+  html,
+  body {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
