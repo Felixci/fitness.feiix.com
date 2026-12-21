@@ -64,12 +64,12 @@ const EXCITED_HOURS = 4; // 完成后打勾激励期
 /**
  * 纯函数：健身时段进度条（GTA 风格）。
  * 状态：
- * - rest_done：周末 / 计划休息 → 绿色满条 + ✓
- * - completed：当天时段内完成计划，完成后 4 小时激励期内 → 粉色满条 + ✓ 向右流
- * - charging：激励期结束 → 下一次非休息工作日时段开始，0% → 100% 向右流
+ * - rest_done：周末 / 计划休息 → 粉色满条 + ✓
+ * - completed：当天时段内完成计划，完成后 4 小时激励期内 → 粉色满条 + ✓
+ * - charging：激励期结束（或未完成时段结束后 4 小时）→ 下一次非休息工作日时段开始，0% → 100% 向右流
  * - ongoing：工作日时段开放中未完成 → 剩余时间递减，向左流
- * - waiting：工作日时段开始前 → 空条
- * - missed：工作日时段已结束且未完成 → 哭脸 + 破碎条
+ * - waiting：工作日时段开始前等待（无更早充能起点时从当天 0:00 起算）→ 空条
+ * - missed：工作日时段已结束且未完成（结束后 4 小时内）→ 哭脸 + 空条
  */
 function workout_window_state(
     array $days,
@@ -130,8 +130,24 @@ function workout_window_state(
         $status = 'ongoing';
         $progress = (($todayEnd - $nowTs) / max(1, $todayEnd - $todayStart)) * 100;
     } else {
-        $status = 'missed';
-        $progress = 0.0;
+        // 时段结束未完成：4 小时内显示「已错过」，之后向下一非休息工作日时段开始充能
+        $missChargeStart = $todayEnd + EXCITED_HOURS * 3600;
+        if ($nowTs <= $missChargeStart) {
+            $status = 'missed';
+            $progress = 0.0;
+        } elseif ($nextStartTs !== null && $nextStartTs > $missChargeStart) {
+            $chargeStartTs = $missChargeStart;
+            if ($nowTs < $nextStartTs) {
+                $status = 'charging';
+                $progress = (($nowTs - $missChargeStart) / max(1, $nextStartTs - $missChargeStart)) * 100;
+            } else {
+                $status = 'waiting';
+                $progress = 0.0;
+            }
+        } else {
+            $status = 'missed';
+            $progress = 0.0;
+        }
     }
 
     return [
@@ -266,16 +282,19 @@ function compute_workout_window(
     }
     $nextStartTs = $restDay ? null : next_active_window_start($pdo, $uid, $startStr, $nowTs);
 
-    // 时段开始前：默认当天 0:00 起充能；若上一有效训练日完成且「完成+4h」早于今日开始，则延续前一天的充能进度
+    // 时段开始前：默认当天 0:00 起充能；若上一有效训练日有充能起点
+    // （完成 → 完成+4h；未完成 → 该日时段结束+4h）且早于今日开始，则延续该起点连续充能
     $preWindowCharge = false;
     $preChargeStartTs = $dayStartTs;
     if (!$restDay && !$completed && $nowTs < $todayStartTs) {
         $prev = previous_active_day_done($pdo, $uid, $startStr, $endStr, $nowTs);
-        if ($prev !== null && $prev['done_at_ts'] !== null) {
-            $prevChargeStart = (int)$prev['done_at_ts'] + EXCITED_HOURS * 3600;
-            if ($prevChargeStart < $todayStartTs) {
+        if ($prev !== null) {
+            $prevOrigin = $prev['done_at_ts'] !== null
+                ? (int)$prev['done_at_ts'] + EXCITED_HOURS * 3600
+                : (int)strtotime($prev['date'] . ' ' . $endStr) + EXCITED_HOURS * 3600;
+            if ($prevOrigin < $todayStartTs) {
                 $preWindowCharge = true;
-                $preChargeStartTs = $prevChargeStart;
+                $preChargeStartTs = $prevOrigin;
             }
         }
     }

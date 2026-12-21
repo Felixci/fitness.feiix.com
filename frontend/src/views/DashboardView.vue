@@ -116,6 +116,24 @@ const liveWindow = computed(() => {
         completed: false,
       }
     }
+    // 时段结束未完成：4 小时内显示「已错过」，之后向下一非休息工作日时段开始充能
+    const missChargeStart = w.end_ts + EXCITED_SECONDS
+    if (now <= missChargeStart) {
+      return { ...w, status: 'missed', progress: 0, completed: false }
+    }
+    const nextStart = w.next_start_ts ? Number(w.next_start_ts) : null
+    if (nextStart && nextStart > missChargeStart) {
+      if (now < nextStart) {
+        const pct = ((now - missChargeStart) / (nextStart - missChargeStart)) * 100
+        return {
+          ...w,
+          status: 'charging',
+          progress: Math.round(Math.max(0, Math.min(100, pct)) * 100) / 100,
+          completed: false,
+        }
+      }
+      return { ...w, status: 'waiting', progress: 0, completed: false }
+    }
     return { ...w, status: 'missed', progress: 0, completed: false }
   }
   return w
@@ -205,36 +223,41 @@ function scheduleTicker() {
   let needRefresh = false
   if (w.status === 'completed' && w.done_at_ts) {
     at = Number(w.done_at_ts) + EXCITED_SECONDS
+  } else if (w.status === 'missed' && w.end_ts) {
+    // 已错过 4 小时后进入充能
+    at = Number(w.end_ts) + EXCITED_SECONDS
   } else if (w.status === 'waiting') {
-    if (w.day_completed && w.next_start_ts) {
+    if (w.next_start_ts && (w.day_completed || !w.start_ts || now >= Number(w.start_ts))) {
       at = Number(w.next_start_ts)
       needRefresh = true
     } else if (w.start_ts) {
       at = Number(w.start_ts)
     }
-  } else if (w.status === 'rest_done' || w.status === 'missed') {
-    // 跨天/跨周末切换交给本地 0 点后的静默同步
-    const midnight = new Date()
-    midnight.setHours(24, 0, 0, 0)
-    boundaryTimer = setTimeout(() => {
-      if (document.visibilityState !== 'hidden') {
-        loadDashboard(true).then(scheduleTicker)
-      }
-    }, midnight.getTime() - Date.now() + 1000)
+  }
+
+  if (at === null) {
+    if (w.status === 'rest_done' || w.status === 'missed' || w.status === 'waiting') {
+      // 跨天/跨周末切换交给本地 0 点后的静默同步
+      const midnight = new Date()
+      midnight.setHours(24, 0, 0, 0)
+      boundaryTimer = setTimeout(() => {
+        if (document.visibilityState !== 'hidden') {
+          loadDashboard(true).then(scheduleTicker)
+        }
+      }, midnight.getTime() - Date.now() + 1000)
+    }
     return
   }
 
-  if (at !== null) {
-    const delayMs = Math.max(1000, (at - now) * 1000 + 50)
-    boundaryTimer = setTimeout(() => {
-      if (needRefresh) {
-        loadDashboard(true).then(scheduleTicker)
-      } else {
-        tick.value++
-        scheduleTicker()
-      }
-    }, delayMs)
-  }
+  const delayMs = Math.max(1000, (at - now) * 1000 + 50)
+  boundaryTimer = setTimeout(() => {
+    if (needRefresh) {
+      loadDashboard(true).then(scheduleTicker)
+    } else {
+      tick.value++
+      scheduleTicker()
+    }
+  }, delayMs)
 }
 
 function handleVisibility() {
