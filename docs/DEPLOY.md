@@ -68,9 +68,34 @@ location / {
 location = /sw.js {
     add_header Cache-Control "no-cache";
 }
+
+# 优化补丁 v0.2.1 建议追加：带内容 hash 的构建产物长缓存
+location /assets/ {
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+    access_log off;
+}
+
+# 入口页每次校验，配合 SW 网络优先拿到新版本
+location = /index.html {
+    add_header Cache-Control "no-cache";
+}
+
+location /icons/ {
+    expires 30d;
+    access_log off;
+}
+
+# 头像文件名随机，上传后即为新地址，可长缓存
+location /uploads/avatars/ {
+    expires 30d;
+    access_log off;
+}
 ```
 
-并确认站点原有安全规则已拒绝 `.git`、`.env`、`*.sql` 访问（见宝塔站点配置中的敏感文件/敏感目录规则）。
+> 注意：Nginx 的 `location` 中一旦写了 `add_header`，就不会继承 `server` 块里的 `add_header`（如宝塔自带的安全头）。保存前确认站点原有安全头仍在，必要时在对应 location 内重新写上。
+>
+> 并确认站点原有安全规则已拒绝 `.git`、`.env`、`*.sql` 访问（见宝塔站点配置中的敏感文件/敏感目录规则）。
 
 ## 10. 数据库增量迁移（已有库升级时）
 新建库直接导入 `db/schema.sql` 即可；若从旧版本升级，按顺序执行未执行过的文件：
@@ -80,9 +105,16 @@ location = /sw.js {
 - `db/migrations/004_workout_schedule.sql`
 - `db/migrations/005_workout_plans.sql`
 - `db/migrations/006_avatar.sql`（users 表 avatar 字段；上传头像前需执行）
+- `db/migrations/007_perf_indexes.sql`（优化补丁：workouts 复合索引，提升查询性能；执行一次即可）
 
 > 上传头像目录 `public/uploads/avatars` 需可写：`chown -R www:www /www/wwwroot/fitness.feiix.com/public/uploads`
 
 ## 11. PWA 安装
 - iPhone Safari：分享 → 添加到主屏幕（如遇键盘不弹出，删除图标→清除网站数据→重新添加，或重启手机）。
 - Android Chrome：菜单 → 安装应用 / 添加到主屏幕。
+
+## 12. 性能相关配置建议（优化补丁 v0.2.1）
+- **Nginx gzip**：确认 `gzip on;` 且 `gzip_types` 包含 `text/css`、`application/javascript`、`application/json`、`image/svg+xml`（宝塔默认通常已包含 CSS/JS/JSON）。
+- **HTTP/2**：宝塔 → 网站 → 设置 → SSL，确认开启 HTTP/2。
+- **OPcache**：宝塔 → 软件商店 → PHP 8.2 → 设置 → OPcache，确认已开启；`validate_timestamps` 保持默认 2 秒即可（Git 拉取后自动生效，无需重启 PHP）。
+- **PHP-FPM / MySQL 内存（2C2G）**：在宝塔「监控」查看当前内存占用后再调整。参考值：PHP-FPM `pm.max_children` 5–10；MySQL `innodb_buffer_pool_size` 256M 左右。修改后需重启对应服务。

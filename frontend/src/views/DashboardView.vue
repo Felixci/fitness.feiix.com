@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import http from '../api/http'
 import { auth } from '../stores/auth'
 
@@ -48,10 +48,12 @@ const workoutWindow = computed(() => data.value?.workout_window || null)
 const clockAnchor = ref(null)
 const tick = ref(0)
 let tickTimer = null
+let boundaryTimer = null
 let refreshTimer = null
 let refreshing = false
 
 const EXCITED_SECONDS = 4 * 3600
+const DYNAMIC_STATUSES = ['ongoing', 'charging']
 
 const liveWindow = computed(() => {
   const w = workoutWindow.value
@@ -167,21 +169,99 @@ async function loadDashboard(silent = false) {
   }
 }
 
-function handleVisibility() {
-  if (document.visibilityState === 'visible') loadDashboard(true)
+function currentServerNow() {
+  const anchor = clockAnchor.value
+  return anchor ? anchor.now + (Date.now() - anchor.local) / 1000 : Date.now() / 1000
 }
+
+function clearLiveTimers() {
+  if (tickTimer) {
+    clearInterval(tickTimer)
+    tickTimer = null
+  }
+  if (boundaryTimer) {
+    clearTimeout(boundaryTimer)
+    boundaryTimer = null
+  }
+}
+
+// 定时器按状态调度：仅动态状态（开放中/充能中）每秒刷新；静态状态只在下一个
+// 状态边界触发一次重算或静默同步；页面不可见时全部暂停，避免后台轮询消耗服务器。
+function scheduleTicker() {
+  clearLiveTimers()
+  if (document.visibilityState === 'hidden') return
+  const w = liveWindow.value
+  if (!w) return
+
+  if (DYNAMIC_STATUSES.includes(w.status)) {
+    tickTimer = setInterval(() => {
+      tick.value++
+    }, 1000)
+    return
+  }
+
+  const now = currentServerNow()
+  let at = null
+  let needRefresh = false
+  if (w.status === 'completed' && w.done_at_ts) {
+    at = Number(w.done_at_ts) + EXCITED_SECONDS
+  } else if (w.status === 'waiting') {
+    if (w.day_completed && w.next_start_ts) {
+      at = Number(w.next_start_ts)
+      needRefresh = true
+    } else if (w.start_ts) {
+      at = Number(w.start_ts)
+    }
+  } else if (w.status === 'rest_done' || w.status === 'missed') {
+    // 跨天/跨周末切换交给本地 0 点后的静默同步
+    const midnight = new Date()
+    midnight.setHours(24, 0, 0, 0)
+    boundaryTimer = setTimeout(() => {
+      if (document.visibilityState !== 'hidden') {
+        loadDashboard(true).then(scheduleTicker)
+      }
+    }, midnight.getTime() - Date.now() + 1000)
+    return
+  }
+
+  if (at !== null) {
+    const delayMs = Math.max(1000, (at - now) * 1000 + 50)
+    boundaryTimer = setTimeout(() => {
+      if (needRefresh) {
+        loadDashboard(true).then(scheduleTicker)
+      } else {
+        tick.value++
+        scheduleTicker()
+      }
+    }, delayMs)
+  }
+}
+
+function handleVisibility() {
+  if (document.visibilityState === 'visible') {
+    loadDashboard(true).then(scheduleTicker)
+  } else {
+    scheduleTicker()
+  }
+}
+
+watch(
+  () => liveWindow.value?.status,
+  () => scheduleTicker()
+)
 
 onMounted(async () => {
   await loadDashboard(false)
-  tickTimer = setInterval(() => {
-    tick.value++
-  }, 1000)
-  refreshTimer = setInterval(() => loadDashboard(true), 60000)
+  scheduleTicker()
+  refreshTimer = setInterval(() => {
+    if (document.visibilityState === 'hidden') return
+    loadDashboard(true)
+  }, 60000)
   document.addEventListener('visibilitychange', handleVisibility)
 })
 
 onUnmounted(() => {
-  if (tickTimer) clearInterval(tickTimer)
+  clearLiveTimers()
   if (refreshTimer) clearInterval(refreshTimer)
   document.removeEventListener('visibilitychange', handleVisibility)
 })

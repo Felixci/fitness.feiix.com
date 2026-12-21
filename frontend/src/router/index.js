@@ -1,15 +1,17 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { auth, loadMe } from '../stores/auth'
-import LoginView from '../views/LoginView.vue'
-import DashboardView from '../views/DashboardView.vue'
-import ProfileView from '../views/ProfileView.vue'
-import TrainView from '../views/TrainView.vue'
-import DietView from '../views/DietView.vue'
-import BodyView from '../views/BodyView.vue'
-import StatsView from '../views/StatsView.vue'
-import AttributeView from '../views/AttributeView.vue'
-import AttributeMoreView from '../views/AttributeMoreView.vue'
-import AvatarView from '../views/AvatarView.vue'
+
+// 路由级懒加载：首屏只下载核心包，其余页面进入时按需加载
+const LoginView = () => import('../views/LoginView.vue')
+const DashboardView = () => import('../views/DashboardView.vue')
+const ProfileView = () => import('../views/ProfileView.vue')
+const TrainView = () => import('../views/TrainView.vue')
+const DietView = () => import('../views/DietView.vue')
+const BodyView = () => import('../views/BodyView.vue')
+const StatsView = () => import('../views/StatsView.vue')
+const AttributeView = () => import('../views/AttributeView.vue')
+const AttributeMoreView = () => import('../views/AttributeMoreView.vue')
+const AvatarView = () => import('../views/AvatarView.vue')
 
 const routes = [
   { path: '/', name: 'dashboard', component: DashboardView, meta: { requiresAuth: true } },
