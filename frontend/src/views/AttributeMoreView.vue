@@ -20,6 +20,42 @@ const error = ref('')
 
 const exercises = computed(() => data.value?.exercises || [])
 const recent = computed(() => data.value?.recent || [])
+
+// 按日期分组（保持时间倒序），默认只展开最新一天
+const expandedDates = ref({})
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+
+const recentGroups = computed(() => {
+  const groups = []
+  const map = new Map()
+  for (const w of recent.value) {
+    const date = String(w.performed_at || '').slice(0, 10)
+    if (!map.has(date)) {
+      const group = { date, items: [], kcal: 0, xp: 0 }
+      map.set(date, group)
+      groups.push(group)
+    }
+    const group = map.get(date)
+    group.items.push(w)
+    group.kcal += Number(w.kcal) || 0
+    group.xp += Number(w.xp_awarded) || 0
+  }
+  return groups
+})
+
+function dateLabel(date) {
+  const parts = String(date).split('-').map(Number)
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return date
+  const [y, m, d] = parts
+  const weekday = WEEKDAYS[new Date(y, m - 1, d).getDay()]
+  const mm = String(m).padStart(2, '0')
+  const dd = String(d).padStart(2, '0')
+  return `${y}年${mm}-${dd} ${weekday}`
+}
+
+function toggleDate(date) {
+  expandedDates.value = { ...expandedDates.value, [date]: !expandedDates.value[date] }
+}
 const muscleGroups = computed(() => data.value?.muscle_groups || {})
 
 const groupedExercises = computed(() => {
@@ -55,6 +91,8 @@ onMounted(async () => {
   try {
     const res = await http.get(`/api/attribute.php?type=${type.value}`)
     data.value = res.data
+    const first = recentGroups.value[0]
+    expandedDates.value = first ? { [first.date]: true } : {}
   } catch (e) {
     error.value = e?.response?.data?.error || '加载失败，请刷新重试'
   } finally {
@@ -101,15 +139,29 @@ onMounted(async () => {
 
       <section class="card">
         <p class="card-title">最近记录</p>
-        <p v-if="!recent.length" class="hint">还没有该属性的训练记录。</p>
-        <ul v-else class="his-list">
-          <li v-for="w in recent" :key="w.id" class="his-item">
-            <div class="his-title">{{ historyTitle(w) }}</div>
-            <div class="his-meta">
-              {{ fmtTime(w.performed_at) }} · {{ w.kcal }} kcal · +{{ w.xp_awarded }} XP
-            </div>
-          </li>
-        </ul>
+        <p v-if="!recentGroups.length" class="hint">还没有该属性的训练记录。</p>
+        <div v-else class="day-groups">
+          <div v-for="g in recentGroups" :key="g.date" class="day-group">
+            <button
+              class="day-head"
+              type="button"
+              :aria-expanded="!!expandedDates[g.date]"
+              @click="toggleDate(g.date)"
+            >
+              <span class="day-date">{{ dateLabel(g.date) }}</span>
+              <span class="day-sum">{{ g.items.length }} 条 · {{ g.kcal }} kcal · +{{ g.xp }} XP</span>
+              <span :class="['day-arrow', { open: expandedDates[g.date] }]">›</span>
+            </button>
+            <ul v-if="expandedDates[g.date]" class="day-items">
+              <li v-for="w in g.items" :key="w.id" class="his-item">
+                <div class="his-title">{{ historyTitle(w) }}</div>
+                <div class="his-meta">
+                  {{ fmtTime(w.performed_at) }} · {{ w.kcal }} kcal · +{{ w.xp_awarded }} XP
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
       </section>
     </div>
   </div>
@@ -212,18 +264,68 @@ onMounted(async () => {
   padding: 1px 5px;
 }
 
-.his-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.day-groups {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.his-item {
+.day-group {
   background: var(--bg-soft);
   border-radius: 12px;
+  overflow: hidden;
+}
+
+.day-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 12px 14px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+
+.day-date {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.day-sum {
+  flex: 1;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.day-arrow {
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+  transition: transform 0.2s ease;
+}
+
+.day-arrow.open {
+  transform: rotate(90deg);
+}
+
+.day-items {
+  list-style: none;
+  margin: 0;
+  padding: 0 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.his-item {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
   padding: 12px 14px;
 }
 
