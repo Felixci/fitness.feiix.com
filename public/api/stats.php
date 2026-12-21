@@ -13,9 +13,9 @@ $uid = (int)$user['id'];
 $pdo = db();
 
 $allowed = [7, 30, 90];
-$days = (int)($_GET['days'] ?? 30);
+$days = (int)($_GET['days'] ?? 7);
 if (!in_array($days, $allowed, true)) {
-    $days = 30;
+    $days = 7;
 }
 
 $end = date('Y-m-d');

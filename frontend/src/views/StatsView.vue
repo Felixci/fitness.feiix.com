@@ -4,7 +4,7 @@ import http from '../api/http'
 import LineChart from '../components/LineChart.vue'
 import BarChart from '../components/BarChart.vue'
 
-const days = ref(30)
+const days = ref(7)
 const data = ref(null)
 const loading = ref(true)
 const error = ref('')
