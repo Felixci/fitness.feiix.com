@@ -26,6 +26,7 @@
 - 头像页接口 `/api/checkin.php` GET 瘦身：不再返回最近 100 条训练历史，改为 `recovery`（各肌群 / 高强度有氧最近一次训练时间）与 `xp_by_type_date`（按类型 + 日期汇总的已得 XP）；恢复折扣与每日剩余 XP 预览结果不变，响应体积从约 20–25KB 降到约 1KB
 - `workouts.php` 与 `checkin.php` 的重复训练结算逻辑合并到 `lib/training.php` 的 `record_workout()`，接口行为与返回结构不变
 - Service Worker 缓存升级至 `fitness-shell-v5`；入口页版本变化时自动清理缓存中不再被引用的旧 `/assets/*` 构建产物，避免多次发版后缓存堆积
+- App 图标适配：改为满版粉紫渐变背景 + 居中白色 FIT（180/192/512，不透明 RGB），解决 iOS 主屏图标偏小问题；manifest 图标标记为 `any maskable`；SW 缓存升级至 `fitness-shell-v6`
 
 ## v0.2.0 - 2026-12-16（测试版）
 

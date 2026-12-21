@@ -110,7 +110,7 @@ location /uploads/avatars/ {
 > 上传头像目录 `public/uploads/avatars` 需可写：`chown -R www:www /www/wwwroot/fitness.feiix.com/public/uploads`
 
 ## 11. PWA 安装
-- iPhone Safari：分享 → 添加到主屏幕（如遇键盘不弹出，删除图标→清除网站数据→重新添加，或重启手机）。
+- iPhone Safari：分享 → 添加到主屏幕（如遇键盘不弹出，删除图标→清除网站数据→重新添加，或重启手机）。iOS 会缓存主屏图标，**图标更新后需删除旧图标并重新添加到主屏幕**才会显示新图标。
 - Android Chrome：菜单 → 安装应用 / 添加到主屏幕。
 
 ## 12. 性能相关配置建议（v1.2.0）

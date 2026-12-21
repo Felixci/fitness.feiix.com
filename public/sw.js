@@ -1,5 +1,5 @@
 /* Fitness PWA Service Worker：缓存静态壳，API 不缓存 */
-const CACHE_NAME = 'fitness-shell-v5'
+const CACHE_NAME = 'fitness-shell-v6'
 const SHELL_URLS = [
   '/',
   '/index.html',
