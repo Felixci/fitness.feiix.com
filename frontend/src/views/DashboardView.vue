@@ -2,6 +2,8 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import http from '../api/http'
 import { auth } from '../stores/auth'
+import LineChart from '../components/LineChart.vue'
+import BarChart from '../components/BarChart.vue'
 
 const data = ref(null)
 const loading = ref(true)
@@ -43,6 +45,40 @@ const today = computed(() => data.value?.today || { count: 0, minutes: 0, kcal: 
 const streak = computed(() => data.value?.streak || { current: 0, last_date: null })
 const nutrition = computed(() => data.value?.nutrition || null)
 const workoutWindow = computed(() => data.value?.workout_window || null)
+
+// ===== 桌面端专用：近 7 天统计图表（手机端不请求、不渲染） =====
+const isDesktop = ref(false)
+let desktopMediaQuery = null
+const statsData = ref(null)
+const statsLoading = ref(false)
+const statsLoaded = ref(false)
+const statsError = ref('')
+const statsMode = ref('weight')
+const statSeries = computed(() => statsData.value?.series || [])
+const statLabels = computed(() => statSeries.value.map((s) => s.date))
+const statWeightValues = computed(() => statSeries.value.map((s) => s.weight_kg))
+const statKcalValues = computed(() => statSeries.value.map((s) => s.training_kcal))
+const statSummary = computed(() => statsData.value?.summary || {})
+
+async function loadDesktopStats() {
+  if (statsLoading.value || statsLoaded.value) return
+  statsLoading.value = true
+  statsError.value = ''
+  try {
+    const res = await http.get('/api/stats.php?days=7')
+    statsData.value = res.data
+    statsLoaded.value = true
+  } catch (e) {
+    statsError.value = e?.response?.data?.error || '统计加载失败'
+  } finally {
+    statsLoading.value = false
+  }
+}
+
+function updateDesktop() {
+  isDesktop.value = desktopMediaQuery ? desktopMediaQuery.matches : false
+  if (isDesktop.value) loadDesktopStats()
+}
 
 // 服务端时间锚点：用服务端 now_ts + 本地经过时间，避免客户端时钟/时区偏差
 const clockAnchor = ref(null)
@@ -274,6 +310,9 @@ watch(
 )
 
 onMounted(async () => {
+  desktopMediaQuery = window.matchMedia('(min-width: 900px)')
+  updateDesktop()
+  desktopMediaQuery.addEventListener('change', updateDesktop)
   await loadDashboard(false)
   scheduleTicker()
   refreshTimer = setInterval(() => {
@@ -286,6 +325,7 @@ onMounted(async () => {
 onUnmounted(() => {
   clearLiveTimers()
   if (refreshTimer) clearInterval(refreshTimer)
+  if (desktopMediaQuery) desktopMediaQuery.removeEventListener('change', updateDesktop)
   document.removeEventListener('visibilitychange', handleVisibility)
 })
 </script>
@@ -433,25 +473,27 @@ onUnmounted(() => {
 
         <section class="section">
           <h2 class="section-title">身体 &amp; 营养</h2>
-          <div class="info-card">
-            <p class="info-label">运动型</p>
-            <p class="info-value">
-              {{ bodyType?.label || '待完善资料' }}
-              <span v-if="bodyType?.label" class="sub">
-                （肌肉{{ levelText[bodyType.muscle_level] }} · 体脂{{ fatLevelText[bodyType.fat_level] }}）
-              </span>
-            </p>
-          </div>
-          <div class="info-card">
-            <p class="info-label">热量平衡</p>
-            <p v-if="!nutrition || nutrition.intake_source === 'none'" class="info-value">尚未设置饮食画像</p>
-            <template v-else-if="nutrition.balance_kcal !== null">
+          <div class="info-grid">
+            <div class="info-card">
+              <p class="info-label">运动型</p>
               <p class="info-value">
-                {{ balanceLabel }} · 摄入 {{ nutrition.intake_kcal }} / 消耗 {{ metrics?.tdee_kcal }} kcal
+                {{ bodyType?.label || '待完善资料' }}
+                <span v-if="bodyType?.label" class="sub">
+                  （肌肉{{ levelText[bodyType.muscle_level] }} · 体脂{{ fatLevelText[bodyType.fat_level] }}）
+                </span>
               </p>
-              <p class="info-sub">来源：{{ intakeSourceLabel }}</p>
-            </template>
-            <p v-else class="info-value">—</p>
+            </div>
+            <div class="info-card">
+              <p class="info-label">热量平衡</p>
+              <p v-if="!nutrition || nutrition.intake_source === 'none'" class="info-value">尚未设置饮食画像</p>
+              <template v-else-if="nutrition.balance_kcal !== null">
+                <p class="info-value">
+                  {{ balanceLabel }} · 摄入 {{ nutrition.intake_kcal }} / 消耗 {{ metrics?.tdee_kcal }} kcal
+                </p>
+                <p class="info-sub">来源：{{ intakeSourceLabel }}</p>
+              </template>
+              <p v-else class="info-value">—</p>
+            </div>
           </div>
         </section>
       </div>
@@ -459,7 +501,7 @@ onUnmounted(() => {
       <aside class="desktop-extra">
         <section class="section">
           <h2 class="section-title">进阶数据</h2>
-          <div class="metrics">
+          <div class="metrics metrics-adv">
             <div class="metric">
               <span class="metric-label">体重</span>
               <span class="metric-value">{{ fmt(metrics?.weight_kg, ' kg') }}</span>
@@ -493,7 +535,7 @@ onUnmounted(() => {
 
         <section class="section">
           <h2 class="section-title">今日概览</h2>
-          <div class="metrics">
+          <div class="metrics metrics-today">
             <div class="metric">
               <span class="metric-label">训练</span>
               <span class="metric-value">{{ today.count }} 次 · {{ today.minutes }} 分钟</span>
@@ -514,14 +556,97 @@ onUnmounted(() => {
             </div>
           </div>
         </section>
+
+        <section v-if="isDesktop" class="section desktop-stats">
+          <div class="section-head">
+            <h2 class="section-title">近 7 天统计</h2>
+            <router-link class="section-link" :to="{ name: 'stats' }">全部统计 →</router-link>
+          </div>
+          <div class="chart-card">
+            <div class="chart-head">
+              <div class="chart-tabs">
+                <button
+                  :class="['chart-tab', { active: statsMode === 'weight' }]"
+                  type="button"
+                  @click="statsMode = 'weight'"
+                >
+                  体重
+                </button>
+                <button
+                  :class="['chart-tab', { active: statsMode === 'kcal' }]"
+                  type="button"
+                  @click="statsMode = 'kcal'"
+                >
+                  训练消耗
+                </button>
+              </div>
+              <span
+                v-if="statsMode === 'weight' && statSummary.weight_change !== null && statSummary.weight_change !== undefined"
+                class="chart-meta"
+              >
+                较 7 天前 {{ statSummary.weight_change > 0 ? '+' : '' }}{{ statSummary.weight_change }} kg
+              </span>
+              <span v-else-if="statsMode === 'kcal'" class="chart-meta">
+                {{ statSummary.workouts || 0 }} 次 · {{ statSummary.training_kcal || 0 }} kcal
+              </span>
+            </div>
+            <p v-if="statsError" class="chart-hint error">{{ statsError }}</p>
+            <p v-else-if="!statsLoaded" class="chart-hint">加载中…</p>
+            <LineChart
+              v-else-if="statsMode === 'weight'"
+              :values="statWeightValues"
+              :labels="statLabels"
+              color="#ef7aa8"
+              unit="kg"
+            />
+            <BarChart
+              v-else
+              :values="statKcalValues"
+              :labels="statLabels"
+              positive-color="#a07cf5"
+              negative-color="#a07cf5"
+            />
+          </div>
+        </section>
       </aside>
     </div>
 
     <nav class="bottom-nav" aria-label="主导航">
-      <router-link class="ghost" :to="{ name: 'train' }">训练</router-link>
-      <router-link class="ghost" :to="{ name: 'diet' }">饮食</router-link>
-      <router-link class="ghost" :to="{ name: 'stats' }">统计</router-link>
-      <router-link class="ghost" :to="{ name: 'profile' }">资料</router-link>
+      <router-link class="ghost" :to="{ name: 'train' }">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="9" width="3" height="6" rx="1" />
+          <rect x="6" y="6.5" width="3" height="11" rx="1" />
+          <rect x="15" y="6.5" width="3" height="11" rx="1" />
+          <rect x="19" y="9" width="3" height="6" rx="1" />
+          <path d="M9 12h6" />
+        </svg>
+        训练
+      </router-link>
+      <router-link class="ghost" :to="{ name: 'diet' }">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 11h18" />
+          <path d="M5 11a7 7 0 0 0 14 0" />
+          <path d="M8 21h8" />
+          <path d="M9 7c0-1.2.8-1.6.8-3M13.2 7c0-1.2.8-1.6.8-3" />
+        </svg>
+        饮食
+      </router-link>
+      <router-link class="ghost" :to="{ name: 'stats' }">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 20h18" />
+          <path d="M6.5 20v-6" />
+          <path d="M12 20V6" />
+          <path d="M17.5 20V11" />
+        </svg>
+        统计
+      </router-link>
+      <router-link class="ghost" :to="{ name: 'profile' }">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21a8 8 0 0 1 16 0" />
+        </svg>
+        资料
+      </router-link>
     </nav>
   </div>
 </template>
@@ -622,6 +747,10 @@ onUnmounted(() => {
 
 .ghost:hover {
   color: var(--text);
+}
+
+.nav-icon {
+  display: none;
 }
 
 .hint {
@@ -902,13 +1031,34 @@ onUnmounted(() => {
 @media (min-width: 900px) {
   .dash {
     max-width: 1360px;
-    padding: 36px 40px 64px;
+    padding: 36px 40px 56px;
+  }
+
+  .dash-header {
+    margin-bottom: 26px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .dash-header h1 {
+    font-size: 26px;
+  }
+
+  .hello {
+    margin-top: 6px;
+    font-size: 14px;
+  }
+
+  .avatar {
+    width: 48px;
+    height: 48px;
+    font-size: 19px;
   }
 
   .layout {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-    gap: 28px;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: 32px;
     align-items: start;
   }
 
@@ -916,8 +1066,24 @@ onUnmounted(() => {
     display: block;
   }
 
+  .section {
+    margin-bottom: 24px;
+  }
+
+  .section-title {
+    font-size: 12px;
+    letter-spacing: 1.5px;
+  }
+
   .stat-card {
-    padding: 26px 28px;
+    padding: 24px 28px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent 45%), var(--card);
+    transition: border-color 0.2s ease;
+  }
+
+  .stat-card:hover {
+    border-color: rgba(255, 255, 255, 0.22);
   }
 
   .stat-name {
@@ -933,6 +1099,163 @@ onUnmounted(() => {
     width: 62px;
     height: 62px;
     font-size: 26px;
+  }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .info-grid .info-card {
+    margin-bottom: 0;
+    min-height: 80px;
+    padding: 18px 20px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent 45%), var(--card);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .metrics-adv {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .metrics-adv .metric {
+    padding: 14px 16px;
+    border-radius: 14px;
+  }
+
+  .metrics-adv .metric:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .metrics-today {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .metrics-today .metric {
+    padding: 14px 16px;
+    border-radius: 14px;
+  }
+
+  .metric-value {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .section-head .section-title {
+    margin: 0;
+  }
+
+  .section-link {
+    color: var(--muted);
+    font-size: 12px;
+    text-decoration: none;
+  }
+
+  .section-link:hover {
+    color: var(--text);
+  }
+
+  .chart-card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 16px 18px 14px;
+  }
+
+  .chart-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .chart-tabs {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--bg-soft);
+  }
+
+  .chart-tab {
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+
+  .chart-tab.active {
+    background: var(--card-border);
+    color: var(--text);
+  }
+
+  .chart-meta {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .chart-hint {
+    margin: 48px 0;
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .chart-hint.error {
+    color: var(--danger);
+  }
+
+  .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 28px;
+  }
+
+  .ghost {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 13px 16px;
+    border-radius: 14px;
+    font-size: 14px;
+    background: var(--card);
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+
+  .ghost:hover {
+    color: var(--text);
+    border-color: rgba(255, 255, 255, 0.2);
+    background: var(--bg-soft);
+  }
+
+  .nav-icon {
+    display: inline-block;
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
   }
 }
 </style>
