@@ -249,9 +249,9 @@ onMounted(async () => {
             <span>
               体脂率{{
                 data.metrics.body_fat_source === 'measured'
-                  ? '（实测）'
+                  ? '·实测'
                   : data.metrics.body_fat_source === 'estimated'
-                    ? '（估算）'
+                    ? '·估算'
                     : ''
               }}
             </span>
@@ -433,11 +433,15 @@ onMounted(async () => {
 .hm-item span {
   font-size: 11px;
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hm-item strong {
   font-size: 16px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .card {

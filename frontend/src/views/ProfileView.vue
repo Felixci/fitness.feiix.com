@@ -26,11 +26,11 @@ const message = ref('')
 const error = ref('')
 
 const activities = [
-  { value: 'sedentary', label: '久坐（几乎不运动）' },
-  { value: 'light', label: '轻度（每周 1–3 天）' },
-  { value: 'moderate', label: '中度（每周 3–5 天）' },
-  { value: 'high', label: '高度（每周 6–7 天）' },
-  { value: 'extreme', label: '极高（体力劳动 / 一日两练）' },
+  { value: 'sedentary', label: '久坐（少运动）' },
+  { value: 'light', label: '轻度（1–3天/周）' },
+  { value: 'moderate', label: '中度（3–5天/周）' },
+  { value: 'high', label: '高度（6–7天/周）' },
+  { value: 'extreme', label: '极高（每日两练）' },
 ]
 
 const fatLevelText = {
@@ -137,7 +137,7 @@ async function save() {
           </label>
         </div>
 
-        <div class="row">
+        <div class="row row-activity">
           <label class="field">
             <span>体重 (kg)</span>
             <input v-model="form.weight_kg" type="number" min="30" max="300" step="0.1" placeholder="如 70" />
@@ -271,16 +271,35 @@ async function save() {
   color: var(--muted);
 }
 
+.row-activity {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+}
+
 .field input,
 .field select {
-  background: var(--bg-soft);
+  background-color: var(--bg-soft);
   border: 1px solid var(--card-border);
   border-radius: 10px;
-  padding: 11px 12px;
+  padding: 0 12px;
+  height: 46px;
+  box-sizing: border-box;
   color: var(--text);
   font-size: 16px;
+  line-height: 1.2;
   outline: none;
   width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.field select {
+  padding-right: 30px;
+  line-height: 44px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238b8b99' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 11px 7px;
+  text-overflow: ellipsis;
 }
 
 .field input:focus,

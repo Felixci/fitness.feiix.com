@@ -332,14 +332,19 @@ onMounted(async () => {
 }
 
 .field input {
-  background: var(--bg-soft);
+  background-color: var(--bg-soft);
   border: 1px solid var(--card-border);
   border-radius: 10px;
-  padding: 11px 12px;
+  padding: 0 12px;
+  height: 46px;
+  box-sizing: border-box;
   color: var(--text);
   font-size: 16px;
+  line-height: 1.2;
   outline: none;
   width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 .field input:focus {

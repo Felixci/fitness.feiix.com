@@ -687,14 +687,29 @@ onBeforeUnmount(clearPreview)
 
 .field input,
 .field select {
-  background: var(--bg-soft);
+  background-color: var(--bg-soft);
   border: 1px solid var(--card-border);
   border-radius: 10px;
-  padding: 11px 12px;
+  padding: 0 12px;
+  height: 46px;
+  box-sizing: border-box;
   color: var(--text);
   font-size: 16px;
+  line-height: 1.2;
   outline: none;
   width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.field select {
+  padding-right: 30px;
+  line-height: 44px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238b8b99' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 11px 7px;
+  text-overflow: ellipsis;
 }
 
 .field input:focus,

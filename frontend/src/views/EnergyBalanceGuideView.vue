@@ -210,11 +210,11 @@ onMounted(async () => {
             <strong>{{ intakeDisplay }}</strong>
           </div>
           <div class="hm-item">
-            <span>每日消耗（TDEE）</span>
+            <span>每日消耗</span>
             <strong>{{ fmt(metrics?.tdee_kcal, ' kcal') }}</strong>
           </div>
           <div class="hm-item">
-            <span>差值（摄入 − 消耗）</span>
+            <span>差值</span>
             <strong :style="{ color: statusMeta.color }">{{ balanceDisplay }}</strong>
           </div>
         </div>
@@ -377,11 +377,15 @@ onMounted(async () => {
 .hm-item span {
   font-size: 11px;
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hm-item strong {
-  font-size: 16px;
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .card {
