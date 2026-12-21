@@ -1059,11 +1059,53 @@ onUnmounted(() => {
     display: grid;
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
     gap: 32px;
-    align-items: start;
+    align-items: stretch;
   }
 
   .desktop-extra {
-    display: block;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 左右两栏等高：左栏把多余高度均匀分给三张属性卡，底部与右栏对齐不留空 */
+  .main-col {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .main-col > .section {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .main-col > .section:first-child {
+    flex: 1 1 auto;
+  }
+
+  .main-col .stats {
+    flex: 1 1 auto;
+  }
+
+  .main-col .stat-card {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .main-col .section:first-child .stat-card {
+    min-height: 150px;
+  }
+
+  .desktop-stats {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .desktop-stats .chart-card {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
 
   .section {
