@@ -1,6 +1,6 @@
 # fitness.feiix.com
 
-> 当前版本：**v0.2.0（测试版）** · 更新记录见 [CHANGELOG.md](CHANGELOG.md) · 开发流程见 [docs/WORKFLOW.md](docs/WORKFLOW.md)
+> 当前版本：**v0.2.1（优化补丁，测试版）** · 更新记录见 [CHANGELOG.md](CHANGELOG.md) · 开发流程见 [docs/WORKFLOW.md](docs/WORKFLOW.md)
 
 对标 GTA6 手机健身 App 的健身记录平台：记录训练、属性成长（力量/有氧/专注）、饮食与热量平衡、身体数据与统计趋势，支持 PWA 添加到主屏幕。
 
@@ -42,7 +42,7 @@
 │   └── sw.js
 ├── db/
 │   ├── schema.sql     # 完整数据库结构
-│   └── migrations/    # 增量迁移 001–006
+│   └── migrations/    # 增量迁移 001–007
 ├── docs/              # 设计、部署、待办
 └── .env.example
 ```
@@ -78,6 +78,7 @@ npm run build        # 输出到 ../public
 - [x] 阶段 3：统计图表 + 连续打卡 + 属性详情 + PWA
 - [x] 阶段 4：统一清 BACKLOG + 移动端适配
 - [x] v0.2.0：首页时段条多状态与动画优化、头像上传、头像页整合记录训练
+- [x] v0.2.1：优化补丁（后端查询与并发、前端懒加载与定时器、移除 axios、接口瘦身、SW 缓存清理）
 
 ## 已知限制
 
