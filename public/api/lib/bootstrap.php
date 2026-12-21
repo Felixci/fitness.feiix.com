@@ -64,6 +64,7 @@ function json_out($data, int $status = 200): void
 {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
     echo json_encode($data, JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -93,8 +94,21 @@ function start_session(): void
 
 function current_user(): ?array
 {
-    start_session();
+    $startedHere = false;
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        // 没有 session cookie 的访客直接视为未登录，不创建空 session 文件
+        $sessionName = session_name();
+        if (!isset($_COOKIE[$sessionName]) || $_COOKIE[$sessionName] === '') {
+            return null;
+        }
+        start_session();
+        $startedHere = true;
+    }
     $uid = $_SESSION['uid'] ?? null;
+    // 登录态只读：拿到 uid 后立即释放 session 文件锁，避免同一用户并发请求被串行化
+    if ($startedHere && session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
     if (!$uid) {
         return null;
     }

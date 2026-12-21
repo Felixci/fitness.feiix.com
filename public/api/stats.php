@@ -33,14 +33,18 @@ if (!$profile) {
 $measuredBf = latest_measured_body_fat($pdo, $uid);
 $metrics = build_metrics($profile, $measuredBf);
 
+// 时间范围用半开区间，便于走 (user_id, eaten_at)/(user_id, performed_at) 索引
+$rangeStart = $start . ' 00:00:00';
+$rangeEndExclusive = date('Y-m-d', strtotime($end . ' +1 day')) . ' 00:00:00';
+
 // 每日饮食明细
 $mealsByDate = [];
 $stmt = $pdo->prepare(
     'SELECT DATE(eaten_at) AS d, COUNT(*) AS cnt, COALESCE(SUM(kcal), 0) AS kcal
-     FROM meals WHERE user_id = ? AND DATE(eaten_at) BETWEEN ? AND ?
+     FROM meals WHERE user_id = ? AND eaten_at >= ? AND eaten_at < ?
      GROUP BY DATE(eaten_at)'
 );
-$stmt->execute([$uid, $start, $end]);
+$stmt->execute([$uid, $rangeStart, $rangeEndExclusive]);
 foreach ($stmt->fetchAll() as $row) {
     $mealsByDate[$row['d']] = $row;
 }
@@ -54,10 +58,10 @@ $stmt = $pdo->prepare(
             COALESCE(SUM(minutes), 0) AS minutes,
             COALESCE(SUM(kcal), 0) AS kcal,
             COALESCE(SUM(xp_awarded), 0) AS xp
-     FROM workouts WHERE user_id = ? AND DATE(performed_at) BETWEEN ? AND ?
+     FROM workouts WHERE user_id = ? AND performed_at >= ? AND performed_at < ?
      GROUP BY DATE(performed_at)'
 );
-$stmt->execute([$uid, $start, $end]);
+$stmt->execute([$uid, $rangeStart, $rangeEndExclusive]);
 foreach ($stmt->fetchAll() as $row) {
     $workoutsByDate[$row['d']] = $row;
 }

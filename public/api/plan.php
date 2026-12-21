@@ -31,7 +31,7 @@ function plan_response(PDO $pdo, int $uid): array
         'today' => ['date' => $today, 'plan' => $todayPlan, 'completed' => $todayCompleted],
         'tomorrow' => ['date' => $tomorrow, 'plan' => plan_fetch_for_date($pdo, $uid, $tomorrow)],
         'options' => PLAN_VALUES,
-        'week' => plan_week_progress($pdo, $uid, $nowTs),
+        'week' => plan_week_progress($pdo, $uid, $nowTs, $weekPlans),
         'used_plans' => (object)$usedPlans,
         'muscle_status' => plan_muscle_status($pdo, $uid, $nowTs),
     ];

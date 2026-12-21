@@ -235,10 +235,11 @@ function in_workout_window(array $profile, ?int $ts = null): bool
 
 function xp_earned_today(PDO $pdo, int $uid, string $type, string $date): int
 {
+    $nextDay = date('Y-m-d', strtotime($date . ' +1 day'));
     $stmt = $pdo->prepare(
         'SELECT COALESCE(SUM(xp_awarded), 0) FROM workouts
-         WHERE user_id = ? AND type = ? AND DATE(performed_at) = ?'
+         WHERE user_id = ? AND type = ? AND performed_at >= ? AND performed_at < ?'
     );
-    $stmt->execute([$uid, $type, $date]);
+    $stmt->execute([$uid, $type, $date . ' 00:00:00', $nextDay . ' 00:00:00']);
     return (int)$stmt->fetchColumn();
 }

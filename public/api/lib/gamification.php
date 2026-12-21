@@ -82,7 +82,30 @@ function last_workout_at(PDO $pdo, int $uid, ?string $type = null): ?int
     return $ts === false ? null : $ts;
 }
 
-function attributes_progress(PDO $pdo, int $uid): array
+/**
+ * 一次查询各类型最近训练时间：['strength' => ts, 'cardio' => ts, ...]；无记录的 type 不出现。
+ */
+function last_workout_map(PDO $pdo, int $uid): array
+{
+    $stmt = $pdo->prepare(
+        'SELECT type, MAX(performed_at) AS last_at FROM workouts WHERE user_id = ? GROUP BY type'
+    );
+    $stmt->execute([$uid]);
+    $map = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $value = $row['last_at'] ?? null;
+        if (!$value) {
+            continue;
+        }
+        $ts = strtotime((string)$value);
+        if ($ts !== false) {
+            $map[$row['type']] = $ts;
+        }
+    }
+    return $map;
+}
+
+function attributes_progress(PDO $pdo, int $uid, ?array $lastMap = null): array
 {
     $stmt = $pdo->prepare('SELECT type, xp FROM attributes WHERE user_id = ?');
     $stmt->execute([$uid]);
@@ -91,10 +114,14 @@ function attributes_progress(PDO $pdo, int $uid): array
         $rows[$row['type']] = (int)$row['xp'];
     }
 
+    if ($lastMap === null) {
+        $lastMap = last_workout_map($pdo, $uid);
+    }
+
     $result = [];
     foreach (ATTRIBUTE_API_ORDER as $type) {
         $xp = $rows[$type] ?? 0;
-        $last = last_workout_at($pdo, $uid, $type);
+        $last = $lastMap[$type] ?? null;
         $effective = effective_xp($type, $xp, $last);
         $info = level_from_xp($effective);
         $result[] = [

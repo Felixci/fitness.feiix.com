@@ -160,20 +160,20 @@ function workout_done_at(PDO $pdo, int $uid, string $date, ?string $planValue, s
     if ($planValue === 'rest') {
         return null;
     }
+    $from = $date . ' ' . $startStr;
+    $to = $date . ' ' . $endStr;
     if ($planValue === null) {
         $stmt = $pdo->prepare(
             'SELECT MIN(performed_at) FROM workouts
-             WHERE user_id = ? AND DATE(performed_at) = ?
-               AND TIME(performed_at) >= ? AND TIME(performed_at) <= ?'
+             WHERE user_id = ? AND performed_at >= ? AND performed_at <= ?'
         );
-        $stmt->execute([$uid, $date, $startStr, $endStr]);
+        $stmt->execute([$uid, $from, $to]);
     } else {
         $stmt = $pdo->prepare(
             "SELECT MIN(performed_at) FROM workouts
-             WHERE user_id = ? AND type = 'strength' AND DATE(performed_at) = ? AND muscle_group = ?
-               AND TIME(performed_at) >= ? AND TIME(performed_at) <= ?"
+             WHERE user_id = ? AND type = 'strength' AND performed_at >= ? AND performed_at <= ? AND muscle_group = ?"
         );
-        $stmt->execute([$uid, $date, $planValue, $startStr, $endStr]);
+        $stmt->execute([$uid, $from, $to, $planValue]);
     }
     $value = $stmt->fetchColumn();
     return $value ? (int)strtotime((string)$value) : null;
