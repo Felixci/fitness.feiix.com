@@ -69,7 +69,7 @@ location = /sw.js {
     add_header Cache-Control "no-cache";
 }
 
-# 优化补丁 v0.2.1 建议追加：带内容 hash 的构建产物长缓存
+# v1.2.0 建议追加：带内容 hash 的构建产物长缓存
 location /assets/ {
     expires 1y;
     add_header Cache-Control "public, immutable";
@@ -105,7 +105,7 @@ location /uploads/avatars/ {
 - `db/migrations/004_workout_schedule.sql`
 - `db/migrations/005_workout_plans.sql`
 - `db/migrations/006_avatar.sql`（users 表 avatar 字段；上传头像前需执行）
-- `db/migrations/007_perf_indexes.sql`（优化补丁：workouts 复合索引，提升查询性能；执行一次即可）
+- `db/migrations/007_perf_indexes.sql`（v1.2.0 优化补丁：workouts 复合索引，提升查询性能；执行一次即可）
 
 > 上传头像目录 `public/uploads/avatars` 需可写：`chown -R www:www /www/wwwroot/fitness.feiix.com/public/uploads`
 
@@ -113,7 +113,7 @@ location /uploads/avatars/ {
 - iPhone Safari：分享 → 添加到主屏幕（如遇键盘不弹出，删除图标→清除网站数据→重新添加，或重启手机）。
 - Android Chrome：菜单 → 安装应用 / 添加到主屏幕。
 
-## 12. 性能相关配置建议（优化补丁 v0.2.1）
+## 12. 性能相关配置建议（v1.2.0）
 - **Nginx gzip**：确认 `gzip on;` 且 `gzip_types` 包含 `text/css`、`application/javascript`、`application/json`、`image/svg+xml`（宝塔默认通常已包含 CSS/JS/JSON）。
 - **HTTP/2**：宝塔 → 网站 → 设置 → SSL，确认开启 HTTP/2。
 - **OPcache**：宝塔 → 软件商店 → PHP 8.2 → 设置 → OPcache，确认已开启；`validate_timestamps` 保持默认 2 秒即可（Git 拉取后自动生效，无需重启 PHP）。
