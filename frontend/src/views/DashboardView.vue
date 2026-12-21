@@ -484,7 +484,6 @@ onUnmounted(() => {
                   </span>
                 </p>
               </div>
-              <span class="info-arrow" aria-hidden="true">›</span>
             </router-link>
             <router-link class="info-card info-link" :to="{ name: 'guide-energy' }">
               <div class="info-main">
@@ -498,7 +497,6 @@ onUnmounted(() => {
                 </template>
                 <p v-else class="info-value">—</p>
               </div>
-              <span class="info-arrow" aria-hidden="true">›</span>
             </router-link>
           </div>
         </section>
@@ -983,8 +981,6 @@ onUnmounted(() => {
 .info-link {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
   text-decoration: none;
   color: inherit;
   cursor: pointer;
@@ -997,13 +993,6 @@ onUnmounted(() => {
 
 .info-main {
   min-width: 0;
-}
-
-.info-arrow {
-  flex-shrink: 0;
-  color: var(--muted);
-  font-size: 20px;
-  line-height: 1;
 }
 
 .info-label {
@@ -1195,7 +1184,6 @@ onUnmounted(() => {
   .info-grid .info-link {
     flex-direction: row;
     align-items: center;
-    justify-content: space-between;
   }
 
   .metrics-adv {
