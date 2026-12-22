@@ -8,11 +8,13 @@ declare(strict_types=1);
 
 function ai_config(): array
 {
+    $textModel = trim((string)env('AI_MODEL', 'deepseek-flash'));
     return [
         'enabled' => env('AI_ENABLED', '0') === '1',
         'base_url' => rtrim((string)env('AI_BASE_URL', 'https://api.deepseek.com'), '/'),
         'api_key' => trim((string)env('AI_API_KEY', '')),
-        'model' => trim((string)env('AI_MODEL', 'deepseek-flash')),
+        'model' => $textModel,
+        'model_vision' => trim((string)env('AI_MODEL_VISION', $textModel)),
         'timeout' => max(5, (int)env('AI_TIMEOUT', '25')),
         'daily_limit_user' => max(1, (int)env('AI_DAILY_LIMIT_USER', '30')),
         'daily_limit_global' => max(1, (int)env('AI_DAILY_LIMIT_GLOBAL', '200')),
@@ -65,7 +67,7 @@ function ai_decode_json_content(string $content): array
  * 调用 Chat Completions 接口并返回解析后的 JSON 数组。
  * $messages 为 OpenAI 兼容消息数组（content 可为字符串或内容块数组）。
  */
-function ai_chat_json(array $messages, int $maxTokens = 800): array
+function ai_chat_json(array $messages, int $maxTokens = 800, ?string $model = null): array
 {
     $cfg = ai_config();
     if (!$cfg['enabled'] || $cfg['api_key'] === '') {
@@ -76,7 +78,7 @@ function ai_chat_json(array $messages, int $maxTokens = 800): array
     }
 
     $payload = [
-        'model' => $cfg['model'],
+        'model' => $model !== null && $model !== '' ? $model : $cfg['model'],
         'messages' => $messages,
         'temperature' => 0.2,
         'max_tokens' => $maxTokens,
@@ -168,33 +170,53 @@ function ai_sanitize_items($raw): array
 }
 
 /**
- * 把一餐文字描述交给模型拆分为食物条目并估算热量/蛋白质。
+ * 把一餐文字描述和/或食物照片交给模型拆分为食物条目并估算热量/蛋白质。
+ * $imageDataUrl 为 data:image/...;base64,...（E2 拍照识别）；不落盘、不保存。
  * 返回已清洗的 items 数组；失败抛出 RuntimeException（消息可直接展示给用户）。
  */
-function ai_estimate_meal_items(string $text, ?string $hint = null): array
+function ai_estimate_meal_items(string $text, ?string $hint = null, ?string $imageDataUrl = null): array
 {
     $system = <<<'PROMPT'
-你是一名专业的饮食营养估算助手，熟悉中国常见食物与家常做法。任务：把用户的一餐文字描述拆分为具体食物条目，并估算每条的份量、热量（kcal）和蛋白质（g）。
+你是一名专业的饮食营养估算助手，熟悉中国常见食物与家常做法。任务：根据用户提供的饮食文字描述和/或食物照片，识别食物条目并估算每条的份量、热量（kcal）和蛋白质（g）。
 
 必须遵守：
 1. 只输出一个 JSON 对象，不要 markdown 代码块、不要解释文字。JSON 格式如下：
 {"items":[{"name":"食物名称","portion":"常见单位（约X克）","kcal":整数,"protein_g":数字（最多一位小数）,"confidence":"high|medium|low"}]}
 2. 中餐混合菜（炒菜、盖饭、面条、汤等）要按家常做法考虑常见用油、糖和酱料。
-3. 用户没说明份量时按常见一人份估算，confidence 标记为 medium 或 low；份量明确时可标 high。
-4. 每条 kcal 在 0–3000 之间、protein_g 在 0–200 之间；参考常见食物成分量级（例如熟米饭约 116 kcal/100g、鸡蛋约 144 kcal/100g），不要给出明显离谱的数值；不确定时给保守估计。
-5. 不要把描述里没有的食物加进去；最多 15 条；调料/饮料如影响热量也应拆出或计入对应菜品。
-6. 食物名称使用简体中文；只做营养估算，不做医疗诊断。
+3. 如果提供了照片：以照片中可见食物为主识别，参考餐具/容器大小估算份量；用户文字作为份量或做法补充；看不清、遮挡或可能不止一份时 confidence 标为 medium 或 low。
+4. 如果只有文字描述：按描述拆分食物；没说明份量时按常见一人份估算，confidence 标为 medium 或 low；份量明确时可标 high。
+5. 每条 kcal 在 0–3000 之间、protein_g 在 0–200 之间；参考常见食物成分量级（例如熟米饭约 116 kcal/100g、鸡蛋约 144 kcal/100g），不要给出明显离谱的数值；不确定时给保守估计。
+6. 不要把描述/照片里没有的食物加进去；最多 15 条；调料/饮料如影响热量也应拆出或计入对应菜品。
+7. 食物名称使用简体中文；只做营养估算，不做医疗诊断。
 PROMPT;
 
-    $user = '用户饮食描述：' . trim($text);
-    if ($hint !== null && trim($hint) !== '') {
-        $user .= "\n补充说明：" . trim($hint);
+    if ($imageDataUrl !== null && $imageDataUrl !== '') {
+        $userText = '请识别这张饮食照片中的食物，并估算每条的份量、热量和蛋白质。';
+        if (trim($text) !== '') {
+            $userText .= "\n用户文字描述/补充：" . trim($text);
+        }
+        if ($hint !== null && trim($hint) !== '') {
+            $userText .= "\n补充说明：" . trim($hint);
+        }
+        $userContent = [
+            ['type' => 'text', 'text' => $userText],
+            ['type' => 'image_url', 'image_url' => ['url' => $imageDataUrl, 'detail' => 'auto']],
+        ];
+        $maxTokens = 1000;
+        $model = ai_config()['model_vision'];
+    } else {
+        $userContent = '用户饮食描述：' . trim($text);
+        if ($hint !== null && trim($hint) !== '') {
+            $userContent .= "\n补充说明：" . trim($hint);
+        }
+        $maxTokens = 800;
+        $model = null;
     }
 
     $data = ai_chat_json([
         ['role' => 'system', 'content' => $system],
-        ['role' => 'user', 'content' => $user],
-    ], 800);
+        ['role' => 'user', 'content' => $userContent],
+    ], $maxTokens, $model);
 
     return ai_sanitize_items($data['items'] ?? null);
 }

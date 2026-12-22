@@ -19,6 +19,7 @@ AI_ENABLED=1
 AI_BASE_URL=https://api.deepseek.com
 AI_API_KEY=你的DeepSeek_API_Key
 AI_MODEL=deepseek-flash
+AI_MODEL_VISION=deepseek-flash
 AI_TIMEOUT=25
 AI_DAILY_LIMIT_USER=30
 AI_DAILY_LIMIT_GLOBAL=200

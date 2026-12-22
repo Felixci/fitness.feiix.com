@@ -27,12 +27,44 @@ if ($action === 'estimate') {
     }
 
     $text = trim((string)($in['text'] ?? ''));
-    if ($text === '' || ai_text_length($text) > 200) {
-        json_out(['error' => '请用 1–200 个字描述你吃了什么'], 422);
+    if ($text !== '' && ai_text_length($text) > 200) {
+        json_out(['error' => '文字描述最多 200 个字'], 422);
     }
     $hint = isset($in['hint']) ? trim((string)$in['hint']) : '';
     if ($hint !== '' && ai_text_length($hint) > 80) {
         json_out(['error' => '补充说明最多 80 个字'], 422);
+    }
+
+    // 食物照片（E2）：只接受 base64 data URL，解码后校验大小/真实图片类型；不落盘、不保存
+    $imageDataUrl = null;
+    $imageRaw = isset($in['image']) ? trim((string)$in['image']) : '';
+    if ($imageRaw !== '') {
+        if (!preg_match('#^data:image/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/=\s]+)$#', $imageRaw, $m)) {
+            json_out(['error' => '图片格式不支持，请使用 JPG / PNG / WebP / GIF'], 422);
+        }
+        $base64 = preg_replace('/\s+/', '', $m[2]);
+        $binary = base64_decode($base64, true);
+        if ($binary === false || $binary === '') {
+            json_out(['error' => '图片数据无效，请重新选择'], 422);
+        }
+        if (strlen($binary) > 1536 * 1024) {
+            json_out(['error' => '图片过大，请重新选择（压缩后需小于 1.5MB）'], 422);
+        }
+        $info = @getimagesizefromstring($binary);
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        if (!$info || !in_array($info['mime'] ?? '', $allowedMimes, true)) {
+            json_out(['error' => '图片内容无效，请使用 JPG / PNG / WebP / GIF'], 422);
+        }
+        $w = (int)($info[0] ?? 0);
+        $h = (int)($info[1] ?? 0);
+        if ($w < 16 || $h < 16 || $w > 4096 || $h > 4096) {
+            json_out(['error' => '图片尺寸不合适，请重新选择'], 422);
+        }
+        $imageDataUrl = 'data:image/' . $m[1] . ';base64,' . $base64;
+    }
+
+    if ($text === '' && $imageDataUrl === null) {
+        json_out(['error' => '请用文字描述或上传食物照片'], 422);
     }
 
     $quota = ai_consume_quota($pdo, $uid);
@@ -44,13 +76,13 @@ if ($action === 'estimate') {
     }
 
     try {
-        $items = ai_estimate_meal_items($text, $hint === '' ? null : $hint);
+        $items = ai_estimate_meal_items($text, $hint === '' ? null : $hint, $imageDataUrl);
     } catch (Throwable $e) {
         error_log('[ai-meal] ' . $e->getMessage());
         json_out(['error' => $e->getMessage()], 502);
     }
     if (!$items) {
-        json_out(['error' => '没有识别到食物，请换一种描述再试'], 422);
+        json_out(['error' => $imageDataUrl !== null ? '照片中没有识别到食物，请换一张更清晰的照片或补充文字说明' : '没有识别到食物，请换一种描述再试'], 422);
     }
 
     $totalKcal = 0;
