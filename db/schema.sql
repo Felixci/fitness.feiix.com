@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS profiles (
   workout_start TIME     NOT NULL DEFAULT '09:00:00',
   workout_end   TIME     NOT NULL DEFAULT '09:50:00',
   workout_days  VARCHAR(20) NOT NULL DEFAULT '1,2,3,4,5',
-  activity_level ENUM('sedentary','light','moderate','high','extreme') NOT NULL DEFAULT 'sedentary',
+  activity_level ENUM('sedentary','light','moderate') NOT NULL DEFAULT 'sedentary',
   strict_mode   TINYINT(1) NOT NULL DEFAULT 0,
   updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (user_id),

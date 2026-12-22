@@ -21,12 +21,16 @@ function fetch_profile(PDO $pdo, int $uid): array
 
 function normalize_profile(array $row): array
 {
+    $activity = (string)($row['activity_level'] ?? 'sedentary');
+    if (!isset(ACTIVITY_FACTORS[$activity])) {
+        $activity = 'sedentary';
+    }
     return [
         'gender' => $row['gender'],
         'birth_year' => $row['birth_year'] === null ? null : (int)$row['birth_year'],
         'height_cm' => $row['height_cm'] === null ? null : (float)$row['height_cm'],
         'weight_kg' => $row['weight_kg'] === null ? null : (float)$row['weight_kg'],
-        'activity_level' => $row['activity_level'] ?? 'sedentary',
+        'activity_level' => $activity,
         'workout_start' => substr((string)$row['workout_start'], 0, 5),
         'workout_end' => substr((string)$row['workout_end'], 0, 5),
         'workout_days' => parse_workout_days(isset($row['workout_days']) ? (string)$row['workout_days'] : null),

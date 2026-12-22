@@ -5,6 +5,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/metrics.php';
 require __DIR__ . '/lib/body.php';
 require __DIR__ . '/lib/diet.php';
+require __DIR__ . '/lib/training.php';
 
 function meals_format_row(array $r): array
 {
@@ -53,18 +54,28 @@ if ($method === 'GET') {
         }
         ksort($days);
 
-        $tdee = null;
+        // 每天总消耗 = 非运动基础消耗 + 当天运动消耗（用于日历赤字/平衡/过剩着色）
+        $baseKcal = null;
         $stmt = $pdo->prepare('SELECT * FROM profiles WHERE user_id = ?');
         $stmt->execute([$uid]);
         $profile = $stmt->fetch();
         if ($profile) {
             $metrics = build_metrics($profile, latest_measured_body_fat($pdo, $uid));
-            $tdee = $metrics['tdee_kcal'];
+            $baseKcal = $metrics['base_expenditure_kcal'];
         }
+        $exerciseByDate = workout_kcal_by_date($pdo, $uid, $start, $end);
+        foreach ($days as $date => &$dayInfo) {
+            $exercise = (int)($exerciseByDate[$date] ?? 0);
+            $dayInfo['exercise_kcal'] = $exercise;
+            $dayInfo['tdee_kcal'] = $baseKcal === null ? null : (int)$baseKcal + $exercise;
+        }
+        unset($dayInfo);
 
         json_out([
             'month' => $month,
-            'tdee_kcal' => $tdee,
+            'base_expenditure_kcal' => $baseKcal,
+            // 兼容旧字段：现在指非运动基础消耗；每日总消耗见 days[date].tdee_kcal
+            'tdee_kcal' => $baseKcal,
             'days' => (object)$days,
         ]);
     }

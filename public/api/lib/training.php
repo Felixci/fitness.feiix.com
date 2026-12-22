@@ -158,7 +158,38 @@ function strength_xp(int $sets, int $reps, float $weightKg, float $bodyWeightKg,
 
 function cardio_kcal(float $met, float $weightKg, int $minutes): int
 {
-    return (int)round($met * 3.5 * $weightKg / 200 * $minutes);
+    // 净运动消耗：MET 值包含静息代谢（1 MET ≈ 静息），扣除 1 MET 后才是额外运动消耗，
+    // 避免与每日非运动基础消耗重复计算（Ainsworth et al., 2011 Compendium）。
+    $netMet = max(0.0, $met - 1.0);
+    return (int)round($netMet * 3.5 * $weightKg / 200 * $minutes);
+}
+
+/** 指定时间范围内的运动消耗合计（workouts.kcal 之和，2026-12 起有氧/专注为新净消耗口径） */
+function workout_kcal_between(PDO $pdo, int $uid, string $start, string $endExclusive): int
+{
+    $stmt = $pdo->prepare(
+        'SELECT COALESCE(SUM(kcal), 0) FROM workouts
+         WHERE user_id = ? AND performed_at >= ? AND performed_at < ?'
+    );
+    $stmt->execute([$uid, $start, $endExclusive]);
+    return (int)$stmt->fetchColumn();
+}
+
+/** 指定时间范围内按日期分组的运动消耗合计：['YYYY-MM-DD' => kcal] */
+function workout_kcal_by_date(PDO $pdo, int $uid, string $start, string $endExclusive): array
+{
+    $stmt = $pdo->prepare(
+        'SELECT DATE(performed_at) AS d, COALESCE(SUM(kcal), 0) AS kcal
+         FROM workouts
+         WHERE user_id = ? AND performed_at >= ? AND performed_at < ?
+         GROUP BY DATE(performed_at)'
+    );
+    $stmt->execute([$uid, $start, $endExclusive]);
+    $map = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $map[$row['d']] = (int)$row['kcal'];
+    }
+    return $map;
 }
 
 function cardio_xp(int $minutes, string $intensity): float

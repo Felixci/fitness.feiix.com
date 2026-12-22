@@ -102,9 +102,13 @@ $stmt = $pdo->prepare(
 $stmt->execute([$uid, $todayStart, $tomorrowStart]);
 $todayRow = $stmt->fetch() ?: ['count' => 0, 'minutes' => 0, 'kcal' => 0, 'in_window' => 0];
 
-// 今日饮食：有明细用明细，否则用画像基线估算
-$tdee = $metrics['tdee_kcal'];
-$nutrition = nutrition_snapshot($pdo, $uid, $tdee === null ? null : (int)$tdee);
+// 今日总消耗 = 非运动基础消耗 + 今日运动净消耗
+$baseKcal = $metrics['base_expenditure_kcal'];
+$exerciseKcal = (int)($todayRow['kcal'] ?? 0);
+$totalKcal = $baseKcal === null ? null : (int)$baseKcal + $exerciseKcal;
+
+// 今日饮食：有明细用明细，否则用画像基线估算；热量平衡按今日总消耗计算
+$nutrition = nutrition_snapshot($pdo, $uid, $totalKcal);
 
 json_out([
     'user' => ['id' => $uid, 'username' => $user['username'], 'avatar' => $user['avatar'] ?: null],
@@ -126,6 +130,11 @@ json_out([
         'minutes' => (int)$todayRow['minutes'],
         'kcal' => (int)$todayRow['kcal'],
         'in_window' => (bool)$todayRow['in_window'],
+    ],
+    'energy' => [
+        'base_kcal' => $baseKcal,
+        'exercise_kcal' => $exerciseKcal,
+        'total_kcal' => $totalKcal,
     ],
     'nutrition' => $nutrition,
 ]);

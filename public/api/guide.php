@@ -11,6 +11,7 @@ require __DIR__ . '/lib/metrics.php';
 require __DIR__ . '/lib/gamification.php';
 require __DIR__ . '/lib/diet.php';
 require __DIR__ . '/lib/body.php';
+require __DIR__ . '/lib/training.php';
 
 require_method('GET');
 
@@ -41,8 +42,13 @@ foreach ($attributes as $attr) {
 $muscleLevel = muscle_level_from_strength($strengthLevel);
 $bodyType = body_type_label($muscleLevel, $metrics['fat_level']);
 
-$tdee = $metrics['tdee_kcal'];
-$nutrition = nutrition_snapshot($pdo, $uid, $tdee === null ? null : (int)$tdee);
+// 今日总消耗 = 非运动基础消耗 + 今日运动净消耗
+$today = date('Y-m-d');
+$tomorrow = date('Y-m-d', strtotime('+1 day'));
+$baseKcal = $metrics['base_expenditure_kcal'];
+$exerciseKcal = workout_kcal_between($pdo, $uid, $today . ' 00:00:00', $tomorrow . ' 00:00:00');
+$totalKcal = $baseKcal === null ? null : (int)$baseKcal + $exerciseKcal;
+$nutrition = nutrition_snapshot($pdo, $uid, $totalKcal);
 
 json_out([
     'body_type' => [
@@ -51,6 +57,11 @@ json_out([
         'fat_level' => $metrics['fat_level'],
     ],
     'nutrition' => $nutrition,
+    'energy' => [
+        'base_kcal' => $baseKcal,
+        'exercise_kcal' => $exerciseKcal,
+        'total_kcal' => $totalKcal,
+    ],
     'metrics' => [
         'age' => $metrics['age'],
         'weight_kg' => $metrics['weight_kg'],
@@ -58,6 +69,9 @@ json_out([
         'body_fat_pct' => $metrics['body_fat_pct'],
         'body_fat_source' => $metrics['body_fat_source'],
         'bmr_kcal' => $metrics['bmr_kcal'],
+        'activity_level' => $metrics['activity_level'],
+        'activity_factor' => $metrics['activity_factor'],
+        'base_expenditure_kcal' => $baseKcal,
         'tdee_kcal' => $metrics['tdee_kcal'],
     ],
 ]);

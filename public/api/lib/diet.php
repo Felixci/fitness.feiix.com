@@ -72,7 +72,7 @@ function balance_status(?float $balance): ?string
  * 今日热量平衡快照（dashboard.php 与 guide.php 共用，返回结构与口径保持一致）。
  * 今日有饮食明细用明细合计，否则用饮食画像基线估算；都没有则 intake 为 null。
  */
-function nutrition_snapshot(PDO $pdo, int $uid, ?int $tdee): array
+function nutrition_snapshot(PDO $pdo, int $uid, ?int $dailyExpenditure): array
 {
     $today = date('Y-m-d');
     $todayStart = $today . ' 00:00:00';
@@ -102,7 +102,7 @@ function nutrition_snapshot(PDO $pdo, int $uid, ?int $tdee): array
         $intakeSource = 'none';
     }
 
-    $balanceKcal = ($intakeKcal !== null && $tdee !== null) ? $intakeKcal - $tdee : null;
+    $balanceKcal = ($intakeKcal !== null && $dailyExpenditure !== null) ? $intakeKcal - $dailyExpenditure : null;
 
     return [
         'intake_kcal' => $intakeKcal,

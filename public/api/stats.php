@@ -104,12 +104,18 @@ while ($cursor <= $endTs) {
         $lastKnownWeight = $weight;
     }
 
-    $tdee = null;
+    // 非运动基础消耗（按当日体重推算）
+    $baseKcal = null;
     if ($age !== null && $height > 0 && $lastKnownWeight !== null && $lastKnownWeight > 0) {
         $bmr = calc_bmr($lastKnownWeight, $height, $age, $gender);
-        $tdeeFloat = calc_tdee($bmr, $activity);
-        $tdee = $tdeeFloat === null ? null : (int)round($tdeeFloat);
+        $baseFloat = calc_base_expenditure($bmr, $activity);
+        $baseKcal = $baseFloat === null ? null : (int)round($baseFloat);
     }
+
+    $workout = $workoutsByDate[$date] ?? null;
+    $exerciseKcal = $workout ? (int)$workout['kcal'] : 0;
+    // 每日总消耗 = 非运动基础消耗 + 当天运动消耗
+    $tdee = $baseKcal === null ? null : $baseKcal + $exerciseKcal;
 
     $meal = $mealsByDate[$date] ?? null;
     if ($meal && (int)$meal['cnt'] > 0) {
@@ -125,19 +131,20 @@ while ($cursor <= $endTs) {
 
     $balance = ($intake !== null && $tdee !== null) ? $intake - $tdee : null;
 
-    $workout = $workoutsByDate[$date] ?? null;
     $series[] = [
         'date' => $date,
         'weight_kg' => $weight,
         'body_fat_pct' => $bodyFat,
         'intake_kcal' => $intake,
         'intake_source' => $source,
+        'base_expenditure_kcal' => $baseKcal,
+        'exercise_kcal' => $exerciseKcal,
         'tdee_kcal' => $tdee,
         'balance_kcal' => $balance,
         'balance_status' => balance_status($balance === null ? null : (float)$balance),
         'workouts' => $workout ? (int)$workout['cnt'] : 0,
         'minutes' => $workout ? (int)$workout['minutes'] : 0,
-        'training_kcal' => $workout ? (int)$workout['kcal'] : 0,
+        'training_kcal' => $exerciseKcal,
         'xp' => $workout ? (int)$workout['xp'] : 0,
     ];
 

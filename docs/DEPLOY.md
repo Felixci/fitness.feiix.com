@@ -117,6 +117,7 @@ location /uploads/avatars/ {
 - `db/migrations/006_avatar.sql`（users 表 avatar 字段；上传头像前需执行）
 - `db/migrations/007_perf_indexes.sql`（v1.2.0 优化补丁：workouts 复合索引，提升查询性能；执行一次即可）
 - `db/migrations/008_ai_diet.sql`（阶段 E1：meals 增加 portion / source 字段，新增 ai_usage 每日额度表；执行一次即可）
+- `db/migrations/009_non_exercise_activity.sql`（阶段 F：日常活动水平改为日常非运动活动三档，旧用户统一回退为久坐办公 1.4；执行一次即可）
 
 > 上传头像目录 `public/uploads/avatars` 需可写：`chown -R www:www /www/wwwroot/fitness.feiix.com/public/uploads`
 
