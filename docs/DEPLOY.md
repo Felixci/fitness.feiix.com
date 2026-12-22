@@ -13,6 +13,15 @@ DB_PORT=3306
 DB_NAME=fitness_feiix_com
 DB_USER=fitness_feiix_com
 DB_PASS=你的数据库密码
+
+# AI 饮食识别（阶段 E1 起；不开 AI 功能可保持 AI_ENABLED=0）
+AI_ENABLED=1
+AI_BASE_URL=https://api.deepseek.com
+AI_API_KEY=你的DeepSeek_API_Key
+AI_MODEL=deepseek-flash
+AI_TIMEOUT=25
+AI_DAILY_LIMIT_USER=30
+AI_DAILY_LIMIT_GLOBAL=200
 ```
 
 > `.env` 在仓库根目录，**不在 public 内**，不会被 Web 访问，也不会提交到 Git。
@@ -106,6 +115,7 @@ location /uploads/avatars/ {
 - `db/migrations/005_workout_plans.sql`
 - `db/migrations/006_avatar.sql`（users 表 avatar 字段；上传头像前需执行）
 - `db/migrations/007_perf_indexes.sql`（v1.2.0 优化补丁：workouts 复合索引，提升查询性能；执行一次即可）
+- `db/migrations/008_ai_diet.sql`（阶段 E1：meals 增加 portion / source 字段，新增 ai_usage 每日额度表；执行一次即可）
 
 > 上传头像目录 `public/uploads/avatars` 需可写：`chown -R www:www /www/wwwroot/fitness.feiix.com/public/uploads`
 

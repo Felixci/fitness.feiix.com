@@ -82,6 +82,8 @@ CREATE TABLE IF NOT EXISTS meals (
   slot       ENUM('breakfast','lunch','dinner','snack') NULL,
   kcal       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   protein_g  DECIMAL(5,1) NOT NULL DEFAULT 0,
+  portion    VARCHAR(64) NULL,
+  source     VARCHAR(16) NOT NULL DEFAULT 'manual',
   eaten_at   DATETIME NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -147,4 +149,12 @@ CREATE TABLE IF NOT EXISTS daily_summary (
   checked_in   TINYINT(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, date),
   CONSTRAINT fk_daily_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS ai_usage (
+  user_id    INT UNSIGNED NOT NULL,
+  usage_date DATE NOT NULL,
+  count      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, usage_date),
+  CONSTRAINT fk_ai_usage_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

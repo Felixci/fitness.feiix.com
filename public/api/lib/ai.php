@@ -1,0 +1,241 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * AI 饮食识别（DeepSeek / OpenAI 兼容 Chat Completions 接口）。
+ * API Key 只从服务器 .env 读取，不返回给前端；错误日志不记录 Key 和原始请求。
+ */
+
+function ai_config(): array
+{
+    return [
+        'enabled' => env('AI_ENABLED', '0') === '1',
+        'base_url' => rtrim((string)env('AI_BASE_URL', 'https://api.deepseek.com'), '/'),
+        'api_key' => trim((string)env('AI_API_KEY', '')),
+        'model' => trim((string)env('AI_MODEL', 'deepseek-flash')),
+        'timeout' => max(5, (int)env('AI_TIMEOUT', '25')),
+        'daily_limit_user' => max(1, (int)env('AI_DAILY_LIMIT_USER', '30')),
+        'daily_limit_global' => max(1, (int)env('AI_DAILY_LIMIT_GLOBAL', '200')),
+    ];
+}
+
+function ai_text_length(string $s): int
+{
+    return function_exists('mb_strlen') ? mb_strlen($s) : strlen($s);
+}
+
+function ai_clean_text(string $s, int $maxLen): string
+{
+    $s = trim($s);
+    $collapsed = preg_replace('/\s+/u', ' ', $s);
+    if ($collapsed !== null) {
+        $s = trim($collapsed);
+    }
+    if (ai_text_length($s) <= $maxLen) {
+        return $s;
+    }
+    return function_exists('mb_substr') ? mb_substr($s, 0, $maxLen) : substr($s, 0, $maxLen);
+}
+
+/**
+ * 解析模型返回的 JSON 文本（兼容 ```json 围栏或夹杂说明的情况）。
+ */
+function ai_decode_json_content(string $content): array
+{
+    $text = trim($content);
+    if (preg_match('/^```[a-zA-Z]*\s*(.*?)\s*```$/s', $text, $m)) {
+        $text = trim($m[1]);
+    }
+    $parsed = json_decode($text, true);
+    if (is_array($parsed)) {
+        return $parsed;
+    }
+    $start = strpos($content, '{');
+    $end = strrpos($content, '}');
+    if ($start !== false && $end !== false && $end > $start) {
+        $parsed = json_decode(substr($content, $start, $end - $start + 1), true);
+        if (is_array($parsed)) {
+            return $parsed;
+        }
+    }
+    throw new RuntimeException('AI 返回格式无法解析');
+}
+
+/**
+ * 调用 Chat Completions 接口并返回解析后的 JSON 数组。
+ * $messages 为 OpenAI 兼容消息数组（content 可为字符串或内容块数组）。
+ */
+function ai_chat_json(array $messages, int $maxTokens = 800): array
+{
+    $cfg = ai_config();
+    if (!$cfg['enabled'] || $cfg['api_key'] === '') {
+        throw new RuntimeException('AI 服务尚未配置');
+    }
+    if (!function_exists('curl_init')) {
+        throw new RuntimeException('服务器未启用 cURL 扩展');
+    }
+
+    $payload = [
+        'model' => $cfg['model'],
+        'messages' => $messages,
+        'temperature' => 0.2,
+        'max_tokens' => $maxTokens,
+        'response_format' => ['type' => 'json_object'],
+    ];
+
+    $ch = curl_init($cfg['base_url'] . '/chat/completions');
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER => [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $cfg['api_key'],
+        ],
+        CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
+        CURLOPT_CONNECTTIMEOUT => 8,
+        CURLOPT_TIMEOUT => $cfg['timeout'],
+    ]);
+    $raw = curl_exec($ch);
+    $errno = curl_errno($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlError = curl_error($ch);
+    curl_close($ch);
+
+    if ($errno !== 0 || $raw === false) {
+        error_log('[ai] curl error ' . $errno . ': ' . $curlError);
+        throw new RuntimeException($errno === CURLE_OPERATION_TIMEDOUT ? 'AI 请求超时，请稍后重试' : 'AI 服务网络异常，请稍后重试');
+    }
+
+    $data = json_decode((string)$raw, true);
+    if ($httpCode < 200 || $httpCode >= 300) {
+        $msg = is_array($data) && isset($data['error']['message'])
+            ? (string)$data['error']['message']
+            : ('HTTP ' . $httpCode);
+        error_log('[ai] http ' . $httpCode . ': ' . substr($msg, 0, 200));
+        throw new RuntimeException('AI 服务暂时不可用，请稍后重试');
+    }
+
+    $content = $data['choices'][0]['message']['content'] ?? null;
+    if (!is_string($content) || trim($content) === '') {
+        throw new RuntimeException('AI 返回内容为空');
+    }
+    return ai_decode_json_content($content);
+}
+
+/**
+ * 清洗并规范化模型返回的食物条目，避免异常值入库/展示。
+ */
+function ai_sanitize_items($raw): array
+{
+    if (!is_array($raw)) {
+        return [];
+    }
+    $out = [];
+    foreach ($raw as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+        $name = ai_clean_text((string)($item['name'] ?? ''), 40);
+        if ($name === '') {
+            continue;
+        }
+        if (!isset($item['kcal']) || !is_numeric($item['kcal'])) {
+            continue;
+        }
+        $kcal = (int)round((float)$item['kcal']);
+        $kcal = max(0, min(3000, $kcal));
+        $protein = isset($item['protein_g']) && is_numeric($item['protein_g'])
+            ? round((float)$item['protein_g'], 1)
+            : 0.0;
+        $protein = max(0.0, min(200.0, $protein));
+        $portion = ai_clean_text((string)($item['portion'] ?? ''), 40);
+        $confidence = (string)($item['confidence'] ?? 'medium');
+        if (!in_array($confidence, ['high', 'medium', 'low'], true)) {
+            $confidence = 'medium';
+        }
+        $out[] = [
+            'name' => $name,
+            'portion' => $portion,
+            'kcal' => $kcal,
+            'protein_g' => $protein,
+            'confidence' => $confidence,
+        ];
+        if (count($out) >= 15) {
+            break;
+        }
+    }
+    return $out;
+}
+
+/**
+ * 把一餐文字描述交给模型拆分为食物条目并估算热量/蛋白质。
+ * 返回已清洗的 items 数组；失败抛出 RuntimeException（消息可直接展示给用户）。
+ */
+function ai_estimate_meal_items(string $text, ?string $hint = null): array
+{
+    $system = <<<'PROMPT'
+你是一名专业的饮食营养估算助手，熟悉中国常见食物与家常做法。任务：把用户的一餐文字描述拆分为具体食物条目，并估算每条的份量、热量（kcal）和蛋白质（g）。
+
+必须遵守：
+1. 只输出一个 JSON 对象，不要 markdown 代码块、不要解释文字。JSON 格式如下：
+{"items":[{"name":"食物名称","portion":"常见单位（约X克）","kcal":整数,"protein_g":数字（最多一位小数）,"confidence":"high|medium|low"}]}
+2. 中餐混合菜（炒菜、盖饭、面条、汤等）要按家常做法考虑常见用油、糖和酱料。
+3. 用户没说明份量时按常见一人份估算，confidence 标记为 medium 或 low；份量明确时可标 high。
+4. 每条 kcal 在 0–3000 之间、protein_g 在 0–200 之间；参考常见食物成分量级（例如熟米饭约 116 kcal/100g、鸡蛋约 144 kcal/100g），不要给出明显离谱的数值；不确定时给保守估计。
+5. 不要把描述里没有的食物加进去；最多 15 条；调料/饮料如影响热量也应拆出或计入对应菜品。
+6. 食物名称使用简体中文；只做营养估算，不做医疗诊断。
+PROMPT;
+
+    $user = '用户饮食描述：' . trim($text);
+    if ($hint !== null && trim($hint) !== '') {
+        $user .= "\n补充说明：" . trim($hint);
+    }
+
+    $data = ai_chat_json([
+        ['role' => 'system', 'content' => $system],
+        ['role' => 'user', 'content' => $user],
+    ], 800);
+
+    return ai_sanitize_items($data['items'] ?? null);
+}
+
+/**
+ * 检查并消耗一次 AI 额度（每用户每日 + 全局每日）。
+ * 返回 ['allowed' => bool, 'scope' => 'user'|'global'|null]。
+ */
+function ai_consume_quota(PDO $pdo, int $uid): array
+{
+    $cfg = ai_config();
+    $today = date('Y-m-d');
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('SELECT count FROM ai_usage WHERE user_id = ? AND usage_date = ? FOR UPDATE');
+        $stmt->execute([$uid, $today]);
+        $userCount = $stmt->fetchColumn();
+        $userCount = $userCount === false ? 0 : (int)$userCount;
+        if ($userCount >= $cfg['daily_limit_user']) {
+            $pdo->rollBack();
+            return ['allowed' => false, 'scope' => 'user'];
+        }
+
+        $stmt = $pdo->prepare('SELECT COALESCE(SUM(count), 0) FROM ai_usage WHERE usage_date = ?');
+        $stmt->execute([$today]);
+        if ((int)$stmt->fetchColumn() >= $cfg['daily_limit_global']) {
+            $pdo->rollBack();
+            return ['allowed' => false, 'scope' => 'global'];
+        }
+
+        $stmt = $pdo->prepare(
+            'INSERT INTO ai_usage (user_id, usage_date, count) VALUES (?, ?, 1)
+             ON DUPLICATE KEY UPDATE count = count + 1'
+        );
+        $stmt->execute([$uid, $today]);
+        $pdo->commit();
+        return ['allowed' => true, 'scope' => null];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}

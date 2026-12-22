@@ -10,10 +10,22 @@ $pdo = db();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method === 'GET') {
-    json_out(['profile' => diet_profile_fetch($pdo, $uid)]);
+    json_out(array_merge(
+        ['profile' => diet_profile_fetch($pdo, $uid)],
+        ai_diet_progress($pdo, $uid)
+    ));
 }
 
 if ($method === 'PUT') {
+    // 个人画像解锁门槛：累计至少 7 天 AI 饮食记录（服务端校验）
+    $progress = ai_diet_progress($pdo, $uid);
+    if (!$progress['unlocked']) {
+        json_out(array_merge(
+            ['error' => '累计记录满 ' . $progress['required_days'] . ' 天 AI 饮食数据后可解锁个人画像'],
+            $progress
+        ), 403);
+    }
+
     $in = json_input();
     $slots = $in['slots'] ?? null;
     if (!is_array($slots)) {
@@ -63,7 +75,10 @@ if ($method === 'PUT') {
         throw $e;
     }
 
-    json_out(['profile' => diet_profile_fetch($pdo, $uid)]);
+    json_out(array_merge(
+        ['profile' => diet_profile_fetch($pdo, $uid)],
+        ai_diet_progress($pdo, $uid)
+    ));
 }
 
 json_out(['error' => 'Method Not Allowed'], 405);

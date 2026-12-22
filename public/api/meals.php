@@ -2,7 +2,23 @@
 declare(strict_types=1);
 
 require __DIR__ . '/lib/bootstrap.php';
+require __DIR__ . '/lib/metrics.php';
+require __DIR__ . '/lib/body.php';
 require __DIR__ . '/lib/diet.php';
+
+function meals_format_row(array $r): array
+{
+    return [
+        'id' => (int)$r['id'],
+        'name' => $r['name'],
+        'portion' => isset($r['portion']) && $r['portion'] !== null && $r['portion'] !== '' ? (string)$r['portion'] : null,
+        'slot' => $r['slot'],
+        'kcal' => (int)$r['kcal'],
+        'protein_g' => (float)$r['protein_g'],
+        'eaten_at' => $r['eaten_at'],
+        'source' => isset($r['source']) && $r['source'] !== '' ? (string)$r['source'] : 'manual',
+    ];
+}
 
 $user = require_login();
 $uid = (int)$user['id'];
@@ -10,8 +26,51 @@ $pdo = db();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method === 'GET') {
+    // 饮食历史月历：?month=YYYY-MM 返回该月按日分组的饮食记录与当日 TDEE
+    $month = isset($_GET['month']) ? trim((string)$_GET['month']) : '';
+    if ($month !== '') {
+        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
+            json_out(['error' => '月份格式应为 YYYY-MM'], 422);
+        }
+        $start = $month . '-01 00:00:00';
+        $end = date('Y-m-d', strtotime($month . '-01 +1 month')) . ' 00:00:00';
+        $stmt = $pdo->prepare(
+            'SELECT id, name, slot, kcal, protein_g, portion, source, eaten_at
+             FROM meals WHERE user_id = ? AND eaten_at >= ? AND eaten_at < ?
+             ORDER BY eaten_at ASC, id ASC'
+        );
+        $stmt->execute([$uid, $start, $end]);
+        $days = [];
+        foreach ($stmt->fetchAll() as $r) {
+            $row = meals_format_row($r);
+            $date = substr((string)$row['eaten_at'], 0, 10);
+            if (!isset($days[$date])) {
+                $days[$date] = ['kcal' => 0, 'protein_g' => 0.0, 'meals' => []];
+            }
+            $days[$date]['meals'][] = $row;
+            $days[$date]['kcal'] += $row['kcal'];
+            $days[$date]['protein_g'] = round($days[$date]['protein_g'] + $row['protein_g'], 1);
+        }
+        ksort($days);
+
+        $tdee = null;
+        $stmt = $pdo->prepare('SELECT * FROM profiles WHERE user_id = ?');
+        $stmt->execute([$uid]);
+        $profile = $stmt->fetch();
+        if ($profile) {
+            $metrics = build_metrics($profile, latest_measured_body_fat($pdo, $uid));
+            $tdee = $metrics['tdee_kcal'];
+        }
+
+        json_out([
+            'month' => $month,
+            'tdee_kcal' => $tdee,
+            'days' => (object)$days,
+        ]);
+    }
+
     $stmt = $pdo->prepare(
-        'SELECT id, name, slot, kcal, protein_g, eaten_at
+        'SELECT id, name, slot, kcal, protein_g, portion, source, eaten_at
          FROM meals WHERE user_id = ?
          ORDER BY eaten_at DESC, id DESC
          LIMIT 100'
@@ -20,19 +79,13 @@ if ($method === 'GET') {
 
     $rows = [];
     foreach ($stmt->fetchAll() as $r) {
-        $rows[] = [
-            'id' => (int)$r['id'],
-            'name' => $r['name'],
-            'slot' => $r['slot'],
-            'kcal' => (int)$r['kcal'],
-            'protein_g' => (float)$r['protein_g'],
-            'eaten_at' => $r['eaten_at'],
-        ];
+        $rows[] = meals_format_row($r);
     }
     json_out(['meals' => $rows]);
 }
 
 if ($method === 'POST') {
+    // 旧手动记录接口保留兼容（新前端不再使用；source 固定为 manual）
     $in = json_input();
     $name = trim((string)($in['name'] ?? ''));
     $len = function_exists('mb_strlen') ? mb_strlen($name) : strlen($name);
@@ -61,10 +114,10 @@ if ($method === 'POST') {
     $eatenAt = diet_normalize_datetime($in['eaten_at'] ?? null);
 
     $stmt = $pdo->prepare(
-        'INSERT INTO meals (user_id, name, slot, kcal, protein_g, eaten_at)
-         VALUES (?, ?, ?, ?, ?, ?)'
+        'INSERT INTO meals (user_id, name, slot, kcal, protein_g, portion, source, eaten_at)
+         VALUES (?, ?, ?, ?, ?, NULL, ?, ?)'
     );
-    $stmt->execute([$uid, $name, $slot, $kcal, $protein, $eatenAt]);
+    $stmt->execute([$uid, $name, $slot, $kcal, $protein, 'manual', $eatenAt]);
     $id = (int)$pdo->lastInsertId();
 
     json_out([
@@ -74,6 +127,8 @@ if ($method === 'POST') {
             'slot' => $slot,
             'kcal' => $kcal,
             'protein_g' => $protein,
+            'portion' => null,
+            'source' => 'manual',
             'eaten_at' => $eatenAt,
         ],
     ]);

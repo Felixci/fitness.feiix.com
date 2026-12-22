@@ -130,3 +130,23 @@ function diet_normalize_datetime($value): string
     }
     return $s;
 }
+
+const AI_DIET_UNLOCK_DAYS = 7;
+
+/**
+ * 个人饮食画像解锁进度：累计至少 7 个不同日期有 AI 饮食记录即解锁。
+ * 返回 ['ai_days' => int, 'required_days' => int, 'unlocked' => bool]。
+ */
+function ai_diet_progress(PDO $pdo, int $uid): array
+{
+    $stmt = $pdo->prepare(
+        "SELECT COUNT(DISTINCT DATE(eaten_at)) FROM meals WHERE user_id = ? AND source = 'ai'"
+    );
+    $stmt->execute([$uid]);
+    $days = (int)$stmt->fetchColumn();
+    return [
+        'ai_days' => $days,
+        'required_days' => AI_DIET_UNLOCK_DAYS,
+        'unlocked' => $days >= AI_DIET_UNLOCK_DAYS,
+    ];
+}
