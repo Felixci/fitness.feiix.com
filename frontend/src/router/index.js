@@ -6,7 +6,7 @@ const LoginView = () => import('../views/LoginView.vue')
 const DashboardView = () => import('../views/DashboardView.vue')
 const ProfileView = () => import('../views/ProfileView.vue')
 const TrainView = () => import('../views/TrainView.vue')
-const DietView = () => import('../views/DietView.vue')
+const DietView = () => import('../views/DietHistoryView.vue')
 const BodyView = () => import('../views/BodyView.vue')
 const StatsView = () => import('../views/StatsView.vue')
 const AttributeView = () => import('../views/AttributeView.vue')
@@ -23,7 +23,7 @@ const routes = [
   { path: '/avatar', name: 'avatar', component: AvatarView, meta: { requiresAuth: true } },
   { path: '/train', name: 'train', component: TrainView, meta: { requiresAuth: true } },
   { path: '/diet', name: 'diet', component: DietView, meta: { requiresAuth: true } },
-  { path: '/diet/manage', name: 'diet-manage', component: DietView, meta: { requiresAuth: true } },
+  { path: '/diet/manage', redirect: { name: 'diet' } },
   { path: '/diet/ai', name: 'diet-ai', component: AiDietView, meta: { requiresAuth: true } },
   { path: '/body', name: 'body', component: BodyView, meta: { requiresAuth: true } },
   { path: '/stats', name: 'stats', component: StatsView, meta: { requiresAuth: true } },
