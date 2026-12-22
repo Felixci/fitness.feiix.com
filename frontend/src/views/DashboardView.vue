@@ -488,7 +488,7 @@ onUnmounted(() => {
             <router-link class="info-card info-link" :to="{ name: 'guide-energy' }">
               <div class="info-main">
                 <p class="info-label">热量平衡</p>
-                <p v-if="!nutrition || nutrition.intake_source === 'none'" class="info-value">尚未设置饮食画像</p>
+                <p v-if="!nutrition || nutrition.intake_source === 'none'" class="info-value">尚未记录今日饮食</p>
                 <template v-else-if="nutrition.balance_kcal !== null">
                   <p class="info-value">
                     {{ balanceLabel }} · 摄入 {{ nutrition.intake_kcal }} / 消耗 {{ metrics?.tdee_kcal }} kcal

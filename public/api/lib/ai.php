@@ -239,3 +239,100 @@ function ai_consume_quota(PDO $pdo, int $uid): array
         throw $e;
     }
 }
+
+/**
+ * 清洗模型生成的画像建议（固定返回 4 个餐次槽）。
+ */
+function ai_sanitize_profile(array $data): array
+{
+    $summary = ai_clean_text((string)($data['summary'] ?? ''), 300);
+    if ($summary === '') {
+        $summary = '已根据最近 7 天记录生成画像建议，可结合实际情况调整。';
+    }
+
+    $rawSlots = is_array($data['slots'] ?? null) ? $data['slots'] : [];
+    $bySlot = [];
+    foreach ($rawSlots as $s) {
+        if (!is_array($s)) {
+            continue;
+        }
+        $slot = (string)($s['slot'] ?? '');
+        if (!isset(DIET_SLOTS[$slot]) || isset($bySlot[$slot])) {
+            continue;
+        }
+        $name = ai_clean_text((string)($s['name'] ?? ''), 64);
+        $kcal = isset($s['kcal']) && is_numeric($s['kcal'])
+            ? max(0, min(2000, (int)round((float)$s['kcal'])))
+            : 0;
+        $protein = isset($s['protein_g']) && is_numeric($s['protein_g'])
+            ? max(0.0, min(150.0, round((float)$s['protein_g'], 1)))
+            : 0.0;
+        $bySlot[$slot] = [
+            'slot' => $slot,
+            'label' => DIET_SLOTS[$slot],
+            'name' => $name,
+            'kcal' => $kcal,
+            'protein_g' => $protein,
+        ];
+    }
+
+    $slots = [];
+    foreach (DIET_SLOTS as $slot => $label) {
+        $slots[] = $bySlot[$slot] ?? [
+            'slot' => $slot,
+            'label' => $label,
+            'name' => '',
+            'kcal' => 0,
+            'protein_g' => 0.0,
+        ];
+    }
+
+    $suggestions = [];
+    $rawTips = is_array($data['suggestions'] ?? null) ? $data['suggestions'] : [];
+    foreach ($rawTips as $tip) {
+        if (!is_string($tip) && !is_numeric($tip)) {
+            continue;
+        }
+        $t = ai_clean_text((string)$tip, 160);
+        if ($t !== '') {
+            $suggestions[] = $t;
+        }
+        if (count($suggestions) >= 5) {
+            break;
+        }
+    }
+
+    return [
+        'summary' => $summary,
+        'slots' => $slots,
+        'suggestions' => $suggestions,
+    ];
+}
+
+/**
+ * 根据最近 7 个有 AI 饮食记录的日期汇总，生成个人饮食画像建议。
+ * $dailyLines 为每个日期一段紧凑文本。
+ */
+function ai_generate_diet_profile(array $dailyLines): array
+{
+    $system = <<<'PROMPT'
+你是一名饮食营养分析助手。用户已累计记录若干天 AI 饮食数据，下面给出最近 7 个有记录的日期的饮食汇总。
+
+任务：总结饮食模式，并给出 4 个餐次的每日基线建议与 2–4 条改善建议。
+
+必须遵守：
+1. 只输出一个 JSON 对象，不要 markdown 代码块、不要解释文字。格式：
+{"summary":"不超过 120 字的饮食模式总结","slots":[{"slot":"breakfast","name":"餐次代表食物","kcal":整数,"protein_g":数字（最多一位小数）}],"suggestions":["建议1","建议2"]}
+2. slots 必须恰好包含 breakfast、lunch、dinner、snack 四个，给出适合该用户的代表性每日基线（结合 7 天习惯，不必照抄某一天）；每个 kcal 在 0–2000 之间、protein_g 在 0–150 之间。
+3. suggestions 2–4 条，基于健康饮食证据：蔬菜水果每天约 400 g、膳食纤维约 25 g、盐少于 5 g、游离糖低于总能量 10%、每餐有优质蛋白（有规律训练时可参考约 1.6 g/kg/天）等；结合记录中可能的不足，语气温和具体，不要夸张。
+4. 不做医疗诊断，不建议极端节食；只使用简体中文，食物名称简洁。
+PROMPT;
+
+    $user = "最近 7 天 AI 饮食记录汇总：\n" . implode("\n", $dailyLines);
+    $data = ai_chat_json([
+        ['role' => 'system', 'content' => $system],
+        ['role' => 'user', 'content' => $user],
+    ], 1000);
+
+    return ai_sanitize_profile($data);
+}
