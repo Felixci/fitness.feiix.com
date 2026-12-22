@@ -240,14 +240,45 @@ onMounted(async () => {
 
       <section class="card">
         <p class="card-title">如何计算</p>
-        <p class="text">
-          热量平衡 = 今日摄入 − 今日总消耗。今日总消耗分两部分：
-          <strong>非运动基础消耗</strong>（Mifflin-St Jeor 估算的基础代谢 BMR × 日常非运动活动系数：久坐办公 1.4 / 日常走动较多 1.5 / 体力工作 1.6，参考 FAO/WHO/UNU 2004 的身体活动水平范围）
-          ＋ <strong>今日运动净消耗</strong>（今天记录的各个训练项目估算之和；有氧/专注按 (MET − 1) 计算，已扣除计入基础消耗的静息部分）。
-          当差值在 ±200 kcal 内显示为「平衡」，低于 −200 为「赤字」，高于 +200 为「过剩」——这是应用的展示区间，而不是医学诊断标准。
-        </p>
-        <p class="text muted">
-          请注意：食物热量与运动消耗均为估算值，BMR 公式与活动系数存在约 ±10% 的个体误差；BMI、体重与热量平衡都只是参考，身体趋势要看 2–4 周以上的变化。
+
+        <div class="formula-box">
+          <p class="formula-line">热量平衡 = 今日摄入 − 今日总消耗</p>
+          <p class="formula-line accent">今日总消耗 = 非运动基础消耗 + 今日运动净消耗</p>
+        </div>
+
+        <ul class="calc-list">
+          <li class="calc-item">
+            <div class="calc-head">
+              <span class="calc-dot base"></span>
+              <strong>非运动基础消耗</strong>
+              <span class="calc-expr">BMR × 日常非运动活动系数</span>
+            </div>
+            <p class="calc-desc">Mifflin-St Jeor 公式估算基础代谢率，再乘以下活动系数（参考 FAO/WHO/UNU 2004）：</p>
+            <div class="coef-row">
+              <span class="coef-chip">久坐办公 <b>1.4</b></span>
+              <span class="coef-chip">日常走动较多 <b>1.5</b></span>
+              <span class="coef-chip">体力工作 <b>1.6</b></span>
+            </div>
+          </li>
+          <li class="calc-item">
+            <div class="calc-head">
+              <span class="calc-dot exercise"></span>
+              <strong>今日运动净消耗</strong>
+              <span class="calc-expr">当天训练记录估算之和</span>
+            </div>
+            <p class="calc-desc">有氧/专注按 (MET − 1) 计算，已扣除计入基础消耗的静息部分；力量按动作估算。</p>
+          </li>
+        </ul>
+
+        <div class="range-row">
+          <span class="range-label">差值判定</span>
+          <span class="range-chip deficit">＜ −200 赤字</span>
+          <span class="range-chip balanced">±200 平衡</span>
+          <span class="range-chip surplus">＞ +200 过剩</span>
+        </div>
+
+        <p class="calc-note">
+          食物热量与运动消耗均为估算值，BMR 公式与活动系数存在约 ±10% 个体误差；以上为应用展示区间，仅供参考，不构成医学诊断，建议关注 2–4 周趋势。
         </p>
       </section>
 
@@ -433,6 +464,157 @@ onMounted(async () => {
 .text.muted {
   margin-top: 10px;
   font-size: 13px;
+  color: var(--muted);
+}
+
+.formula-box {
+  background: var(--bg-soft);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 11px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.formula-line {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.formula-line.accent {
+  color: var(--teal);
+}
+
+.calc-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.calc-item + .calc-item {
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.calc-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.calc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.calc-dot.base {
+  background: var(--purple);
+}
+
+.calc-dot.exercise {
+  background: var(--pink);
+}
+
+.calc-head strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.calc-expr {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.calc-desc {
+  margin: 5px 0 0 13px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.coef-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0 13px;
+}
+
+.coef-chip {
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--bg-soft);
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  padding: 3px 9px;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+
+.coef-chip b {
+  color: var(--text);
+  font-weight: 600;
+  margin-left: 3px;
+}
+
+.range-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.range-label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-right: 2px;
+}
+
+.range-chip {
+  font-size: 11px;
+  line-height: 1.4;
+  border-radius: 999px;
+  padding: 3px 8px;
+  border: 1px solid var(--card-border);
+  white-space: nowrap;
+}
+
+.range-chip.deficit {
+  color: var(--teal);
+  border-color: rgba(87, 214, 176, 0.4);
+  background: rgba(87, 214, 176, 0.08);
+}
+
+.range-chip.balanced {
+  color: #b79bff;
+  border-color: rgba(160, 124, 245, 0.4);
+  background: rgba(160, 124, 245, 0.08);
+}
+
+.range-chip.surplus {
+  color: #f0b45a;
+  border-color: rgba(240, 180, 90, 0.4);
+  background: rgba(240, 180, 90, 0.08);
+}
+
+.calc-note {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.65;
   color: var(--muted);
 }
 
