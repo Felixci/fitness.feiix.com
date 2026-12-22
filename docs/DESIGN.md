@@ -273,3 +273,20 @@
 - 桌面端首页（≥900px）：右栏新增「近 7 天统计」卡片（体重折线 / 训练消耗柱状切换，数据来自 `/api/stats.php?days=7`，仅桌面端请求）；进阶数据奇数卡最后一项跨两列；今日概览 3 列；身体 & 营养双列；左右栏等高对齐（多余高度分给属性卡）；底部导航 4 列带图标（手机端隐藏图标、布局不变）。
 - 首页「运动型」「热量平衡」卡片可点击，进入 `/guide/body-type`、`/guide/energy-balance`（卡片不显示箭头）：分别给出当前状态、判定/计算说明、分阶段建议与真实英文文献链接（WHO / Lancet / BJSM / AJCN 等 DOI 或官方页面，含要点说明及非医疗建议声明）。
 - 新增 `GET /api/guide.php`：返回 `body_type`、`nutrition`、`metrics` 子集，口径与 dashboard 一致；`nutrition_snapshot()` 抽取到 `lib/diet.php` 供两者共用。
+
+### 10.16 v2.4.1 AI 饮食（阶段 E1，DeepSeek 文字版）
+- 数据库迁移 008：`meals` 增加 `portion`（份量说明）与 `source`（`manual`/`ai`）；新增 `ai_usage(user_id, usage_date, count)` 每日额度表。
+- AI 适配层 `lib/ai.php`：DeepSeek OpenAI 兼容 Chat Completions，`response_format=json_object`、temperature 0.2、max_tokens 800/1000；Key 与模型配置仅从服务器 `.env` 读取（`AI_ENABLED/AI_BASE_URL/AI_API_KEY/AI_MODEL/AI_TIMEOUT/AI_DAILY_LIMIT_USER=30/AI_DAILY_LIMIT_GLOBAL=200`）；输出经过服务端清洗（名称≤40、份量≤40、kcal 0–3000、protein 0–200、最多 15 条；画像固定 4 餐次、kcal 0–2000、protein 0–150），合计由服务端重算。
+- 接口：
+  - `POST /api/ai-meal.php`：`action=estimate` 文字估算（不写库，扣额度）；`action=save` 批量写入今日饮食（`source='ai'`，写当天时间，不保存原图）。
+  - `GET /api/meals.php?month=YYYY-MM`：返回 `{month, tdee_kcal, days}`，days 按日含 kcal/protein_g/meals（含 portion/source）；无参数与旧 POST/DELETE 兼容。
+  - `GET /api/diet-profile.php`：额外返回 `ai_days / required_days(7) / unlocked`；`PUT` 未解锁返回 403。
+  - `POST /api/ai-profile.php`：已解锁时读取最近 7 个 AI 记录日汇总，生成 `summary / slots(4 餐次) / suggestions`，仅返回建议不直接入库。
+- 页面：
+  - `/diet`（DietHistoryView）：饮食历史月历，有记录日期按摄入相对 TDEE 着色（赤字 `#57d6b0` / 平衡 `#a07cf5` / 过剩 `#f0b45a`），点击看当天按餐次明细与汇总，可删除单条；顶部入口「AI 记录饮食」「个人画像（进度 X/7）」；旧 DietView 手动记录面板移除，`/diet/manage` 重定向 `/diet`。
+  - `/diet/ai`（AiDietView）：文字描述 / 示例、补充说明、餐次（按时间默认）、估算→可编辑条目→确认保存。
+  - `/diet/profile`（DietProfileView）：未解锁进度与文献依据；解锁后 AI 生成画像建议 + 4 餐次编辑保存。
+- 头像页顶部返回行右侧并列「身体数据 →」「AI 饮食 →」。
+- 解锁口径：累计 ≥7 个不同自然日有 `source='ai'` 饮食记录（不要求连续）；AI 面板只写当天。无记录日的首页/统计仍沿用画像基线估算（保持原口径）。
+- 文献依据：Burke 2011（自我监测）、Ingels 2017（记录依从性）、Gemming 2015（图像饮食评估需人工确认）、WHO 健康饮食、Morton 2018（蛋白 1.6 g/kg/天）。
+- E2（DeepSeek Vision 拍照，不保存原图）与 E3（食物成分表换算、个人常用库、条码）后续进行。

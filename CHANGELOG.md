@@ -1,5 +1,29 @@
 # 更新日志
 
+## v2.4.1 - 2026-12-22（AI 饮食 E1：文字估算 + 历史日历 + 画像解锁）
+
+### AI 饮食记录（阶段 E1-1 ~ E1-2）
+- 新增 DeepSeek 适配（`lib/ai.php`，OpenAI 兼容 Chat Completions，JSON 模式）：`AI_ENABLED / AI_BASE_URL / AI_API_KEY / AI_MODEL / AI_TIMEOUT / AI_DAILY_LIMIT_USER=30 / AI_DAILY_LIMIT_GLOBAL=200`，Key 只存服务器 `.env`
+- 新增 `POST /api/ai-meal.php`：`action=estimate` 文字描述估算食物条目（不写库，消耗每日额度）；`action=save` 用户确认后批量写入今日饮食（`source='ai'`，服务端字段/范围校验，不保存原图）
+- 新增 AI 饮食面板 `/diet/ai`：示例短语、补充说明、餐次选择、loading、可编辑条目（名称/份量/kcal/蛋白质/置信度/删除）、合计实时计算、确认添加今日饮食
+- 头像页顶部返回行右侧并列「身体数据 →」「AI 饮食 →」两个快捷入口
+- `http.js` 支持单请求自定义 timeout（AI 估算 40 秒）
+
+### 饮食历史日历（阶段 E1-3）
+- 底部「饮食」进入 `/diet` 改为历史月历：按当日已记录摄入相对 TDEE 着色（赤字青绿 / 平衡紫 / 过剩橙），点击日期查看当天按餐次分组的明细、汇总与删除
+- 移除旧手动记录面板（手动添加、模板、按 TDEE 生成、一键按画像记录今天、补齐缺失）；`/diet/manage` 重定向到 `/diet`
+- `GET /api/meals.php?month=YYYY-MM` 返回该月按日分组数据与 `tdee_kcal`；无参数与旧 POST/DELETE 保持兼容
+- 首页热量平衡卡片无记录时文案改为「尚未记录今日饮食」
+
+### 个人饮食画像 7 天解锁（阶段 E1-4）
+- `GET /api/diet-profile.php` 返回 `ai_days / required_days / unlocked`；`PUT` 在未累计满 7 个不同日期 AI 饮食记录前返回 403
+- 新增 `/diet/profile` 页面：未解锁显示 X/7 天进度、解锁步骤与文献依据；解锁后支持 AI 生成画像建议（`POST /api/ai-profile.php`，最近 7 天 AI 记录汇总 → 4 餐次建议 + 饮食模式总结）、一键填入、编辑 4 餐次基线并保存
+- 画像页附健康文献依据（Burke 2011、Ingels 2017、Gemming 2015、WHO 健康饮食、Morton 2018）
+
+### 数据库与部署
+- 新增迁移 `db/migrations/008_ai_diet.sql`：`meals` 增加 `portion` / `source` 字段，新增 `ai_usage` 每日额度表（需手动在 phpMyAdmin 执行一次）；`db/schema.sql` 同步
+- `docs/DEPLOY.md` 补充 AI 环境变量与迁移 008 说明
+
 ## v1.4.0 - 2026-12-21（桌面端界面与健康科普）
 
 ### 桌面端首页（阶段 D1–D2）
