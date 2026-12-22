@@ -19,29 +19,30 @@
 
 ### 2.1 首页
 - 手机端：只保留简洁内容（昵称与状态、三大属性卡、体型、热量平衡），便于快速查看进度。
-- 电脑端：加宽为两栏，右侧增加「进阶数据」（年龄、BMI、体脂率、体脂等级、BMR、TDEE、今日概览）。
+- 电脑端：加宽为两栏，右侧增加「进阶数据」（年龄、BMI、体脂率、体脂等级、BMR、今日总消耗、今日概览、近 7 天统计图表）。
 - 用户卡：昵称、状态（活跃 / 待训练 / 久未训练）
 - 属性卡：力量 / 有氧 / 专注，等级 1–4，环形 XP 进度
 - 今日时段：推荐时段进度、打卡状态
-- 身体与营养：体型（肌肉 × 体脂）、热量平衡（摄入 − TDEE）
-- 今日概览：训练分钟、摄入、消耗
+- 身体与营养：体型（肌肉 × 体脂）、热量平衡（摄入 − 今日总消耗）
+- 今日概览：训练分钟、摄入、运动消耗
 
 ### 2.2 训练
 - 类型：力量 / 有氧 / 专注
 - 输入：项目、重量(kg)、时长
-- 自动估算消耗、判定是否在推荐时段
+- 自动估算净运动消耗、判定是否在推荐时段
 - 提交后结算 XP、可能升级
-- 历史列表（可删除）
+- 训练历史 `/train` 为月历视图，按属性着色，点击日期查看明细与删除
 
 ### 2.3 饮食
-- 食物名、卡路里、蛋白质
-- 快捷模板
+- AI 饮食面板（`/diet/ai`）：文字描述 / 拍照识别 → 可编辑条目 → 确认保存到今日饮食（DeepSeek）
+- 饮食历史（`/diet`）：月历展示每日摄入，按相对当日总消耗着色，点击看明细与删除
+- 个人饮食画像（`/diet/profile`）：累计 7 个不同日期 AI 饮食记录解锁；可由 AI 基于最近 7 天生成 4 餐次基线建议；无记录日沿用画像基线估算
 - 今日摄入汇总 + 热量平衡
 
 ### 2.4 我的 / 资料
-- 性别、出生年、身高、体重、活动水平
-- 推荐时段、严格模式开关
-- 自动显示：年龄、BMI、体脂率、BMR、TDEE、体脂等级
+- 性别、出生年、身高、体重、日常非运动活动水平（三档）
+- 推荐时段、严格模式开关（隐藏保留）
+- 自动显示：年龄、BMI、体脂率、BMR、每日基础消耗、体脂等级
 
 ## 3. 核心机制（科学优先）
 
@@ -66,12 +67,13 @@
 
 ### 3.4 热量与体脂（公式）
 - BMR（Mifflin-St Jeor）：男 `10w+6.25h−5a+5`；女 `10w+6.25h−5a−161`
-- TDEE = BMR × 活动系数（1.2 / 1.375 / 1.55 / 1.725 / 1.9）
+- 非运动基础消耗 = BMR × 日常非运动活动系数（久坐办公 1.4 / 日常走动较多 1.5 / 体力工作 1.6；参考 FAO/WHO/UNU 2004 PAL 范围）
+- 今日总消耗 = 非运动基础消耗 + 今日运动净消耗（有氧/专注 `(MET−1)×3.5×体重÷200×分钟`；力量/自重按动作估算）
 - 体脂率（Deurenberg，成人）：`1.20×BMI + 0.23×年龄 − 10.8×性别 − 5.4`
-- 热量平衡 = 摄入 − TDEE（TDEE 已含运动，避免重复计算）
+- 热量平衡 = 今日摄入 − 今日总消耗；±200 kcal 内为平衡
 - 体型 = 肌肉等级 × 体脂等级
 
-体脂经 BMI 估算，误差约 ±4%，界面注明仅供参考。
+体脂经 BMI 估算，误差约 ±4%；BMR/活动系数个体误差约 ±10%，界面注明仅供参考。
 
 ## 4. 数据模型
 
@@ -81,9 +83,10 @@
 | profiles | user_id, gender, birth_year, height_cm, weight_kg, activity_level, workout_start/end, strict_mode |
 | attributes | user_id, type(strength/cardio/focus), level, xp |
 | workouts | user_id, type, exercise, weight_kg, minutes, kcal, in_window, performed_at |
-| meals | user_id, name, kcal, protein_g, eaten_at |
+| meals | user_id, name, slot, kcal, protein_g, portion, source(manual/ai), eaten_at |
 | body_metrics | user_id, weight_kg, body_fat_pct, measured_at |
 | daily_summary | user_id, date, intake_kcal, burn_kcal, balance_kcal, checked_in |
+| ai_usage | user_id, usage_date, count（AI 每日额度计数） |
 
 ## 5. 接口
 
@@ -178,7 +181,7 @@
 - 卡路里照常记录，只有 XP 打折。
 
 ### 10.4 停训衰减
-- 力量 14 天保护期、有氧 7 天，之后每周 −10%，上限 40%；专注永不衰减。
+- 力量 28 天保护期、有氧 14 天，之后每周 −10%，上限 40%；专注永不衰减。
 
 ### 10.5 默认动作库（用户可自定义扩展）
 
@@ -208,20 +211,21 @@
 
 自定义动作：填写名称 + 所属肌群，存入个人动作库。
 
-### 10.6 轻量饮食（阶段 2a）
-- 饮食画像：4 个餐次槽（早/午/晚/加餐），填写大概名称、kcal、蛋白质；基线 = 合计。
-- 每日摄入：当天有明细记录 → 用明细合计（已记录）；否则用画像基线（按画像估算）；都没有则提示未设置。
-- 热量平衡 = 有效摄入 − TDEE；±200 内为平衡，低于 −200 赤字，高于 +200 过剩。
-- 功能：3 套预设模板、按 TDEE 比例（早25/午35/晚30/加餐10）生成、一键按画像记录今天、部分记录时按画像补齐其余餐次。
+### 10.6 饮食（阶段 2a → E1/E2 已重构）
+- 手动记录面板（模板、按 TDEE 生成、一键记录、补齐、手动添加）已在 v2.4.1 移除；记录入口为 AI 饮食面板（文字 E1 / 拍照 E2），结果可编辑确认后保存，source='ai'，不保存原图。
+- 饮食历史 `/diet`：月历展示已记录摄入，按每日总消耗（基础 + 当天运动）着色（赤字/平衡/过剩），点击查看当天明细与删除。
+- 个人饮食画像 `/diet/profile`：累计 ≥7 个不同自然日有 AI 饮食记录解锁（服务端校验）；解锁后可 AI 生成 4 餐次基线建议并编辑保存。
+- 每日摄入：当天有明细 → 明细合计；否则画像已配置 → 画像基线估算；都没有 → 未记录。
+- 热量平衡 = 今日摄入 − 今日总消耗；±200 内平衡，低于 −200 赤字，高于 +200 过剩。
 
 ### 10.7 身体数据（阶段 2b）
-- `body_metrics` 记录体重/体脂（同一天覆盖更新）；最新体重同步到 `profiles.weight_kg`，联动 BMI / BMR / TDEE / 体型 / 热量平衡。
+- `body_metrics` 记录体重/体脂（同一天覆盖更新）；最新体重同步到 `profiles.weight_kg`，联动 BMI / BMR / 每日基础消耗 / 体型 / 热量平衡。
 - 体脂率优先用最近 30 天内的实测值，否则用 Deurenberg 估算；返回 `body_fat_source`（measured / estimated）。
 - 删除最新记录后，体重回退到剩余最新记录；全部删除则保留资料里最后一次值。
 - 首页今日概览训练显示「N 次 · X 分钟」（力量不记时长）。
 
 ### 10.8 趋势统计（阶段 3a）
-- `GET /api/stats.php?days=7|30|90` 返回逐日序列：体重/体脂、摄入（明细/画像估算）、每日 TDEE、热量平衡、训练次数/分钟/消耗/XP，以及区间汇总。
+- `GET /api/stats.php?days=7|30|90` 返回逐日序列：体重/体脂、摄入（明细/画像估算）、每日基础消耗与运动消耗、每日总消耗、热量平衡、训练次数/分钟/消耗/XP，以及区间汇总；默认 7 天。
 - 前端 `/stats` 手写 SVG 图表：体重折线图、每日训练消耗柱状图；7/30/90 天切换。（热量平衡柱状图已按反馈移除，汇总卡保留。）
 - 无数据库改动，均为只读查询。
 
@@ -290,3 +294,10 @@
 - 解锁口径：累计 ≥7 个不同自然日有 `source='ai'` 饮食记录（不要求连续）；AI 面板只写当天。无记录日的首页/统计仍沿用画像基线估算（保持原口径）。
 - 文献依据：Burke 2011（自我监测）、Ingels 2017（记录依从性）、Gemming 2015（图像饮食评估需人工确认）、WHO 健康饮食、Morton 2018（蛋白 1.6 g/kg/天）。
 - E2（DeepSeek Vision 拍照，不保存原图）与 E3（食物成分表换算、个人常用库、条码）后续进行。
+
+### 10.17 v2.5.1 收尾补充（E2 / F / R1）
+- 阶段 E2（AI 拍照）：`/api/ai-meal.php` estimate 支持 `image`（base64 data URL，≤1.5MB，校验真实类型与 16–4096px 尺寸）；`AI_MODEL_VISION` 默认同 `AI_MODEL`；前端压缩到最长边 768px JPEG 0.75，仅用于本次识别不落盘；结果仍走可编辑确认后保存。
+- 阶段 F（热量新口径）：`metrics.php` 的 `ACTIVITY_FACTORS` 为 `sedentary=1.4 / light=1.5 / moderate=1.6`（日常非运动活动三档），`build_metrics` 输出 `base_expenditure_kcal`（`tdee_kcal` 保留兼容别名=基础消耗）；`training.php` 的 `cardio_kcal` 改为 `(MET−1)` 净消耗；新增 `workout_kcal_between / workout_kcal_by_date`。dashboard/guide 返回 `energy{base_kcal, exercise_kcal, total_kcal}`；stats 每日总消耗=当日基础+当日 workouts.kcal；meals 月历按日返回 `exercise_kcal / tdee_kcal`。迁移 009 将 profiles.activity_level 收窄为三档枚举并把旧用户重置为 `sedentary`。
+- 科学依据：Mifflin 1990（BMR）、FAO/WHO/UNU 2004（PAL 1.40–1.69 等）、Ainsworth 2011 Compendium（1 MET≈静息，净消耗扣 1 MET）、Hall 2011/2012（能量平衡动态与组成）；能量平衡页列出 10 篇文献链接。
+- 阶段 R1 收尾：`schema.sql` 补齐迁移 007 两个复合索引；清理未使用函数 `calc_tdee/find_training_date/date_has_strength_muscle`；`exercises.php`、`workouts.php`（旧 GET/POST）、`meals.php`（旧 GET/POST）标注兼容保留（已废弃）；CI 增加 `push main`；新增 `docs/OPTIMIZATION_REPORT.md` 汇总后续优化建议。
+- 待决事项见 `docs/OPTIMIZATION_REPORT.md` 与 `docs/BACKLOG.md`：AI 解锁是否永久保留、头像压缩/EXIF、登录限流/注册策略、测试与组件抽取等。

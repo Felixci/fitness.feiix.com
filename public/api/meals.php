@@ -80,6 +80,7 @@ if ($method === 'GET') {
         ]);
     }
 
+    // 兼容保留（已废弃）：旧版最近 100 条列表；前端饮食历史只使用 ?month=YYYY-MM
     $stmt = $pdo->prepare(
         'SELECT id, name, slot, kcal, protein_g, portion, source, eaten_at
          FROM meals WHERE user_id = ?
@@ -96,7 +97,7 @@ if ($method === 'GET') {
 }
 
 if ($method === 'POST') {
-    // 旧手动记录接口保留兼容（新前端不再使用；source 固定为 manual）
+    // 兼容保留（已废弃）：旧手动记录接口；新前端已改用 AI 饮食面板（ai-meal.php）
     $in = json_input();
     $name = trim((string)($in['name'] ?? ''));
     $len = function_exists('mb_strlen') ? mb_strlen($name) : strlen($name);

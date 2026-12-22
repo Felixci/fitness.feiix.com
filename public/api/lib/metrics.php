@@ -61,12 +61,6 @@ function calc_base_expenditure(?float $bmr, string $activityLevel): ?float
     return $bmr * activity_factor($activityLevel);
 }
 
-// 兼容旧函数名（现返回非运动基础消耗）
-function calc_tdee(?float $bmr, string $activityLevel): ?float
-{
-    return calc_base_expenditure($bmr, $activityLevel);
-}
-
 function calc_body_fat(float $bmi, int $age, string $gender): ?float
 {
     if ($age <= 15 || !in_array($gender, ['male', 'female'], true)) {

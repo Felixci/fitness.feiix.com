@@ -57,6 +57,8 @@ CREATE TABLE IF NOT EXISTS workouts (
   created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_workouts_user_time (user_id, performed_at),
+  KEY idx_workouts_user_type_time (user_id, type, performed_at),
+  KEY idx_workouts_user_type_muscle_time (user_id, type, muscle_group, performed_at),
   CONSTRAINT fk_workouts_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 

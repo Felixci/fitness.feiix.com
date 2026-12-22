@@ -64,17 +64,6 @@ function plan_window_times(PDO $pdo, int $uid): array
     return $cache[$uid] = [$start, $end];
 }
 
-function date_has_strength_muscle(PDO $pdo, int $uid, string $date, string $muscle): bool
-{
-    $nextDay = date('Y-m-d', strtotime($date . ' +1 day'));
-    $stmt = $pdo->prepare(
-        "SELECT COUNT(*) FROM workouts
-         WHERE user_id = ? AND type = 'strength' AND performed_at >= ? AND performed_at < ? AND muscle_group = ?"
-    );
-    $stmt->execute([$uid, $date . ' 00:00:00', $nextDay . ' 00:00:00', $muscle]);
-    return (int)$stmt->fetchColumn() > 0;
-}
-
 function date_has_strength_muscle_in_window(PDO $pdo, int $uid, string $date, string $muscle, string $start, string $end): bool
 {
     $stmt = $pdo->prepare(

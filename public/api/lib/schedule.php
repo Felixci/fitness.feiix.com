@@ -43,22 +43,6 @@ function is_training_day(array $days, string $date): bool
     return in_array($n, $days, true);
 }
 
-function find_training_date(array $days, string $fromDate, int $direction, bool $includeSelf): ?string
-{
-    $ts = strtotime($fromDate);
-    if (!$includeSelf) {
-        $ts = strtotime($direction > 0 ? '+1 day' : '-1 day', $ts);
-    }
-    for ($i = 0; $i < 30; $i++) {
-        $d = date('Y-m-d', $ts);
-        if (is_training_day($days, $d)) {
-            return $d;
-        }
-        $ts = strtotime($direction > 0 ? '+1 day' : '-1 day', $ts);
-    }
-    return null;
-}
-
 const EXCITED_HOURS = 4; // 完成后打勾激励期
 
 /**

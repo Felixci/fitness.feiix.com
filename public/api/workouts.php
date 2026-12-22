@@ -83,6 +83,7 @@ if ($method === 'GET') {
         ]);
     }
 
+    // 兼容保留（已废弃）：旧版最近 100 条列表；前端训练日历只使用 ?month=YYYY-MM
     $stmt = $pdo->prepare(
         'SELECT id, type, exercise, muscle_group, sets, reps, weight_kg, intensity,
                 minutes, kcal, xp_awarded, in_window, performed_at
@@ -130,6 +131,7 @@ if ($method === 'DELETE') {
 }
 
 if ($method === 'POST') {
+    // 兼容保留（已废弃）：前端训练记录已改用 checkin.php，共用 record_workout()
     json_out(record_workout($pdo, $uid, json_input()));
 }
 

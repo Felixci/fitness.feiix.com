@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * 兼容保留（已废弃）：前端已改用 checkin.php 的 action=exercise 添加自定义动作；
+ * 保留本接口仅为兼容可能的外部调用，如确认无外部客户端可删除。
+ */
+
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/training.php';
 
