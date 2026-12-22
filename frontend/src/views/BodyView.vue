@@ -1,6 +1,9 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import http from '../api/http'
+
+const router = useRouter()
 
 function localDateStr(d = new Date()) {
   const m = String(d.getMonth() + 1).padStart(2, '0')
@@ -122,12 +125,20 @@ onMounted(async () => {
     loading.value = false
   }
 })
+
+function goBack() {
+  if (window.history.state && window.history.state.back) {
+    router.back()
+  } else {
+    router.push({ name: 'dashboard' })
+  }
+}
 </script>
 
 <template>
   <div class="body-page">
     <header class="page-header">
-      <router-link class="back" :to="{ name: 'dashboard' }">← 返回</router-link>
+      <button class="back" type="button" @click="goBack">← 返回</button>
       <h1>身体数据</h1>
     </header>
 
@@ -231,9 +242,23 @@ onMounted(async () => {
 }
 
 .back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0;
+  margin: 0;
+  background: none;
+  border: 0;
   color: var(--muted);
-  text-decoration: none;
+  font-family: inherit;
   font-size: 14px;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.back:hover {
+  color: var(--text);
 }
 
 .page-header h1 {

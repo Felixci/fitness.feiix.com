@@ -215,7 +215,7 @@ async function continueRecording() {
 }
 
 function goBack() {
-  if (window.history.length > 1) {
+  if (window.history.state && window.history.state.back) {
     router.back()
   } else {
     router.push({ name: 'dashboard' })
@@ -396,16 +396,23 @@ function goBack() {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-bottom: 14px;
+  margin-bottom: 20px;
 }
 
 .back {
-  background: none;
-  border: none;
-  color: var(--muted);
-  font-size: 14px;
-  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
   padding: 0;
+  margin: 0;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
 }
 
 .back:hover {
