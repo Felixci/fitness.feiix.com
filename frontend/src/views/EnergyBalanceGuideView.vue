@@ -72,7 +72,7 @@ const REFERENCES = [
     title: 'A new predictive equation for resting energy expenditure in healthy individuals',
     source: 'American Journal of Clinical Nutrition, 1990',
     url: 'https://doi.org/10.1093/ajcn/51.2.241',
-    note: '本应用使用 Mifflin-St Jeor 公式估算基础代谢率（BMR），再乘以活动系数得到每日总消耗（TDEE）；个体误差大约 ±10%。',
+    note: '本应用使用 Mifflin-St Jeor 公式估算基础代谢率（BMR），再乘日常非运动活动系数得到非运动基础消耗；个体误差大约 ±10%。',
   },
   {
     id: 5,
@@ -103,10 +103,25 @@ const REFERENCES = [
     url: 'https://doi.org/10.1093/ajcn/82.1.222S',
     note: '综述长期维持减重的特征：规律进食早餐、稳定的高身体活动量、规律的自我监测与一致的周末/工作日饮食模式。',
   },
+  {
+    id: 9,
+    title: 'Human energy requirements: Report of a Joint FAO/WHO/UNU Expert Consultation',
+    source: 'FAO Food and Nutrition Technical Report Series 1, 2004',
+    url: 'https://www.fao.org/4/y5686e/y5686e00.htm',
+    note: '成人身体活动水平（PAL）分级：久坐/轻活动生活方式约 1.40–1.69、活跃约 1.70–1.99、高强度约 2.00–2.40；本应用取 1.4 / 1.5 / 1.6 作为非运动基础活动系数。',
+  },
+  {
+    id: 10,
+    title: '2011 Compendium of Physical Activities: a second update of codes and MET values',
+    source: 'Medicine & Science in Sports & Exercise, 2011',
+    url: 'https://doi.org/10.1249/MSS.0b013e31821ece12',
+    note: 'MET 值标准：1 MET 约等于静息代谢，所以有氧/专注的运动净消耗按 (MET − 1) 计算，避免与每日基础消耗重复计算。',
+  },
 ]
 
 const nutrition = computed(() => data.value?.nutrition || null)
 const metrics = computed(() => data.value?.metrics || null)
+const energy = computed(() => data.value?.energy || null)
 const statusKey = computed(() => nutrition.value?.balance_status || 'none')
 
 const statusMeta = computed(() => {
@@ -196,12 +211,15 @@ onMounted(async () => {
           <p class="hero-value" :style="{ color: statusMeta.color }">{{ statusMeta.label }}</p>
           <p class="hero-sub">{{ statusMeta.desc }}</p>
           <p v-if="intakeSourceLabel" class="hero-source">摄入来源：{{ intakeSourceLabel }}</p>
+          <p v-if="energy && energy.base_kcal !== null" class="hero-source">
+            今日总消耗 = 基础 {{ energy.base_kcal }} + 运动 {{ energy.exercise_kcal }} kcal
+          </p>
           <p v-if="statusKey === 'none'" class="hero-note">
             可前往
             <router-link :to="{ name: 'diet' }">饮食页</router-link>
-            设置饮食画像或记录今天吃了什么；TDEE 需要先在
+            设置饮食画像或记录今天吃了什么；每日基础消耗需要先在
             <router-link :to="{ name: 'profile' }">个人资料</router-link>
-            完善身高、体重、年龄、性别与活动水平。
+            完善身高、体重、年龄、性别与日常非运动活动。
           </p>
         </div>
         <div class="hero-metrics">
@@ -210,8 +228,8 @@ onMounted(async () => {
             <strong>{{ intakeDisplay }}</strong>
           </div>
           <div class="hm-item">
-            <span>每日消耗</span>
-            <strong>{{ fmt(metrics?.tdee_kcal, ' kcal') }}</strong>
+            <span>今日总消耗</span>
+            <strong>{{ fmt(energy?.total_kcal ?? metrics?.base_expenditure_kcal, ' kcal') }}</strong>
           </div>
           <div class="hm-item">
             <span>差值</span>
@@ -223,11 +241,13 @@ onMounted(async () => {
       <section class="card">
         <p class="card-title">如何计算</p>
         <p class="text">
-          热量平衡 = 今日摄入 − 每日总消耗（TDEE）。TDEE 由 Mifflin-St Jeor 公式估算基础代谢率（BMR），再乘以个人资料中的活动水平系数。
+          热量平衡 = 今日摄入 − 今日总消耗。今日总消耗分两部分：
+          <strong>非运动基础消耗</strong>（Mifflin-St Jeor 估算的基础代谢 BMR × 日常非运动活动系数：久坐办公 1.4 / 日常走动较多 1.5 / 体力工作 1.6，参考 FAO/WHO/UNU 2004 的身体活动水平范围）
+          ＋ <strong>今日运动净消耗</strong>（今天记录的各个训练项目估算之和；有氧/专注按 (MET − 1) 计算，已扣除计入基础消耗的静息部分）。
           当差值在 ±200 kcal 内显示为「平衡」，低于 −200 为「赤字」，高于 +200 为「过剩」——这是应用的展示区间，而不是医学诊断标准。
         </p>
         <p class="text muted">
-          请注意：食物热量与运动消耗均为估算值，TDEE 存在约 ±10% 的个体误差；BMI、体重与热量平衡都只是参考，身体趋势要看 2–4 周以上的变化。
+          请注意：食物热量与运动消耗均为估算值，BMR 公式与活动系数存在约 ±10% 的个体误差；BMI、体重与热量平衡都只是参考，身体趋势要看 2–4 周以上的变化。
         </p>
       </section>
 

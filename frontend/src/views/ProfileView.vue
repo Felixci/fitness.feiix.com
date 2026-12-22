@@ -26,11 +26,9 @@ const message = ref('')
 const error = ref('')
 
 const activities = [
-  { value: 'sedentary', label: '久坐（少运动）' },
-  { value: 'light', label: '轻度（1–3天/周）' },
-  { value: 'moderate', label: '中度（3–5天/周）' },
-  { value: 'high', label: '高度（6–7天/周）' },
-  { value: 'extreme', label: '极高（每日两练）' },
+  { value: 'sedentary', label: '久坐办公' },
+  { value: 'light', label: '日常走动较多' },
+  { value: 'moderate', label: '体力工作' },
 ]
 
 const fatLevelText = {
@@ -46,7 +44,9 @@ function apply(data) {
   form.birth_year = p.birth_year ?? ''
   form.height_cm = p.height_cm ?? ''
   form.weight_kg = p.weight_kg ?? ''
-  form.activity_level = p.activity_level || 'sedentary'
+  form.activity_level = activities.some((a) => a.value === p.activity_level)
+    ? p.activity_level
+    : 'sedentary'
   form.workout_start = p.workout_start || '09:00'
   form.workout_end = p.workout_end || '09:50'
   form.workout_days = Array.isArray(p.workout_days) && p.workout_days.length
@@ -143,12 +143,15 @@ async function save() {
             <input v-model="form.weight_kg" type="number" min="30" max="300" step="0.1" placeholder="如 70" />
           </label>
           <label class="field">
-            <span>日常活动水平</span>
+            <span>日常非运动活动</span>
             <select v-model="form.activity_level">
               <option v-for="a in activities" :key="a.value" :value="a.value">{{ a.label }}</option>
             </select>
           </label>
         </div>
+        <p class="note">
+          日常非运动活动不含刻意锻炼：久坐办公＝大部分时间坐着少走动；日常走动较多＝经常站立/步行；体力工作＝重体力或大量走动。今天的训练消耗会在每日总消耗中另行累加。
+        </p>
       </section>
 
       <section class="card">
@@ -175,8 +178,10 @@ async function save() {
             <span class="metric-value">{{ metrics.bmr_kcal ? metrics.bmr_kcal + ' kcal' : '—' }}</span>
           </div>
           <div class="metric">
-            <span class="metric-label">每日消耗</span>
-            <span class="metric-value">{{ metrics.tdee_kcal ? metrics.tdee_kcal + ' kcal' : '—' }}</span>
+            <span class="metric-label">每日基础消耗</span>
+            <span class="metric-value">
+              {{ (metrics.base_expenditure_kcal ?? metrics.tdee_kcal) ? (metrics.base_expenditure_kcal ?? metrics.tdee_kcal) + ' kcal' : '—' }}
+            </span>
           </div>
         </div>
         <p class="note">
@@ -186,6 +191,7 @@ async function save() {
               : '体脂率由 Deurenberg 公式按 BMI、年龄、性别估算，误差约 ±4%，仅供参考。'
           }}
         </p>
+        <p class="note">每日基础消耗不含今天的运动，首页/统计会在此基础上累加当天运动消耗得到每日总消耗。</p>
       </section>
 
       <p v-if="error" class="error">{{ error }}</p>

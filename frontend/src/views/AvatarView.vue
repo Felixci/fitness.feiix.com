@@ -113,7 +113,8 @@ const cardioPreview = computed(() => {
   if (!ex || tab.value === 'strength') return { kcal: 0, xp: 0 }
   const minutes = Math.max(0, Number(form.minutes) || 0)
   const met = ex.met ?? (tab.value === 'cardio' ? 5 : 2.5)
-  const kcal = weight.value > 0 ? Math.round(((met * 3.5 * weight.value) / 200) * minutes) : 0
+  const netMet = Math.max(0, met - 1)
+  const kcal = weight.value > 0 ? Math.round(((netMet * 3.5 * weight.value) / 200) * minutes) : 0
   const xp = Math.round(minutes * (INTENSITY_FACTORS[form.intensity] ?? 1))
   return { kcal, xp }
 })

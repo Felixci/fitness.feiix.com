@@ -21,7 +21,7 @@ function currentMonthStr() {
 const todayStr = localDateStr()
 const month = ref(currentMonthStr())
 const days = ref({})
-const tdeeKcal = ref(null)
+const baseKcal = ref(null)
 const progress = ref(null)
 const loading = ref(true)
 const error = ref('')
@@ -40,7 +40,8 @@ async function loadMonth() {
   try {
     const { data } = await http.get(`/api/meals.php?month=${month.value}`)
     days.value = data.days || {}
-    tdeeKcal.value = data.tdee_kcal === undefined ? null : data.tdee_kcal
+    const base = data.base_expenditure_kcal !== undefined ? data.base_expenditure_kcal : data.tdee_kcal
+    baseKcal.value = base === undefined ? null : base
     if (selectedDate.value && !days.value[selectedDate.value]) {
       selectedDate.value = ''
     }
@@ -81,9 +82,8 @@ function backToCurrentMonth() {
   loadMonth()
 }
 
-function balanceOf(kcal) {
+function balanceOf(kcal, tdee) {
   if (kcal === null || kcal === undefined) return null
-  const tdee = tdeeKcal.value
   if (tdee === null || tdee === undefined) return null
   const diff = kcal - tdee
   if (diff < -200) return { status: 'deficit', label: '赤字', diff }
@@ -93,7 +93,7 @@ function balanceOf(kcal) {
 
 function dayStyle(cell) {
   if (!cell.info) return {}
-  const status = balanceOf(cell.info.kcal)?.status || 'neutral'
+  const status = balanceOf(cell.info.kcal, cell.info.tdee_kcal)?.status || 'neutral'
   return { background: STATUS_COLORS[status] || STATUS_COLORS.neutral }
 }
 
@@ -141,7 +141,7 @@ const selectedDateLabel = computed(() => {
 })
 
 const selectedBalance = computed(() =>
-  selectedDay.value ? balanceOf(selectedDay.value.kcal) : null
+  selectedDay.value ? balanceOf(selectedDay.value.kcal, selectedDay.value.tdee_kcal) : null
 )
 
 const selectedGroups = computed(() => {
@@ -250,7 +250,7 @@ onMounted(() => {
           <i class="legend-dot" :style="{ background: STATUS_COLORS.surplus }"></i>过剩
         </span>
         <span class="legend-tip">
-          颜色 = 当日已记录摄入相对 TDEE（±200 kcal 内为平衡）；仅显示已记录日期，点击查看当天明细
+          颜色 = 当日已记录摄入相对当日总消耗（基础 + 运动，±200 kcal 内为平衡）；仅显示已记录日期，点击查看当天明细
         </span>
       </div>
 
@@ -275,8 +275,11 @@ onMounted(() => {
           <strong>{{ selectedDay.protein_g }} g</strong>
         </div>
         <div class="summary-item">
-          <span>每日消耗</span>
-          <strong>{{ tdeeKcal !== null ? tdeeKcal + ' kcal' : '—' }}</strong>
+          <span>当日总消耗</span>
+          <strong>{{ selectedDay.tdee_kcal !== null && selectedDay.tdee_kcal !== undefined ? selectedDay.tdee_kcal + ' kcal' : '—' }}</strong>
+          <small v-if="baseKcal !== null" class="summary-sub">
+            基础 {{ baseKcal }} + 运动 {{ selectedDay.exercise_kcal || 0 }}
+          </small>
         </div>
       </div>
 
@@ -622,6 +625,12 @@ onMounted(() => {
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.summary-sub {
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--muted);
 }
 
 .slot-group {

@@ -45,6 +45,7 @@ const today = computed(() => data.value?.today || { count: 0, minutes: 0, kcal: 
 const streak = computed(() => data.value?.streak || { current: 0, last_date: null })
 const nutrition = computed(() => data.value?.nutrition || null)
 const workoutWindow = computed(() => data.value?.workout_window || null)
+const energy = computed(() => data.value?.energy || null)
 
 // ===== 桌面端专用：近 7 天统计图表（手机端不请求、不渲染） =====
 const isDesktop = ref(false)
@@ -491,9 +492,12 @@ onUnmounted(() => {
                 <p v-if="!nutrition || nutrition.intake_source === 'none'" class="info-value">尚未记录今日饮食</p>
                 <template v-else-if="nutrition.balance_kcal !== null">
                   <p class="info-value">
-                    {{ balanceLabel }} · 摄入 {{ nutrition.intake_kcal }} / 消耗 {{ metrics?.tdee_kcal }} kcal
+                    {{ balanceLabel }} · 摄入 {{ nutrition.intake_kcal }} / 消耗 {{ energy?.total_kcal ?? metrics?.tdee_kcal }} kcal
                   </p>
                   <p class="info-sub">来源：{{ intakeSourceLabel }}</p>
+                  <p v-if="energy && energy.base_kcal !== null" class="info-sub">
+                    今日消耗 = 基础 {{ energy.base_kcal }} + 运动 {{ energy.exercise_kcal }} kcal
+                  </p>
                 </template>
                 <p v-else class="info-value">—</p>
               </div>
@@ -531,8 +535,11 @@ onUnmounted(() => {
               <span class="metric-value">{{ fmt(metrics?.bmr_kcal, ' kcal') }}</span>
             </div>
             <div class="metric">
-              <span class="metric-label">每日消耗</span>
-              <span class="metric-value">{{ fmt(metrics?.tdee_kcal, ' kcal') }}</span>
+              <span class="metric-label">今日总消耗</span>
+              <span class="metric-value">{{ fmt(energy?.total_kcal ?? metrics?.tdee_kcal, ' kcal') }}</span>
+              <span v-if="energy && energy.base_kcal !== null" class="metric-sub">
+                基础 {{ energy.base_kcal }} + 运动 {{ energy.exercise_kcal }}
+              </span>
             </div>
           </div>
         </section>
@@ -545,7 +552,7 @@ onUnmounted(() => {
               <span class="metric-value">{{ today.count }} 次 · {{ today.minutes }} 分钟</span>
             </div>
             <div class="metric">
-              <span class="metric-label">消耗</span>
+              <span class="metric-label">运动消耗</span>
               <span class="metric-value">{{ today.kcal }} kcal</span>
             </div>
             <div class="metric">
@@ -1041,6 +1048,12 @@ onUnmounted(() => {
 .metric-value {
   font-size: 17px;
   font-weight: 600;
+}
+
+.metric-sub {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.4;
 }
 
 @media (max-width: 430px) {

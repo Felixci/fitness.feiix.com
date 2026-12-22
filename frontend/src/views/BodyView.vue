@@ -157,12 +157,12 @@ onMounted(async () => {
               <strong>{{ fmt(metrics?.bmr_kcal, ' kcal') }}</strong>
             </div>
             <div class="metric full">
-              <span>每日消耗 (TDEE)</span>
-              <strong>{{ fmt(metrics?.tdee_kcal, ' kcal') }}</strong>
+              <span>每日基础消耗</span>
+              <strong>{{ fmt(metrics?.base_expenditure_kcal ?? metrics?.tdee_kcal, ' kcal') }}</strong>
             </div>
           </div>
           <p class="note">
-            最近 30 天内如有实测体脂率，优先用实测值；否则用 Deurenberg 公式估算（误差约 ±4%）。
+            最近 30 天内如有实测体脂率，优先用实测值；否则用 Deurenberg 公式估算（误差约 ±4%）。每日基础消耗不含运动，首页与统计会加上当天运动消耗。
           </p>
         </section>
 

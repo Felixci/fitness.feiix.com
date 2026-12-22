@@ -86,7 +86,7 @@ onMounted(load)
         <div class="summary-card">
           <span>平均热量平衡</span>
           <strong>{{ summary.avg_balance !== null ? sign(summary.avg_balance) + ' kcal' : '—' }}</strong>
-          <em>摄入 − TDEE</em>
+          <em>摄入 − 每日总消耗（基础 + 运动）</em>
         </div>
         <div class="summary-card">
           <span>训练</span>
