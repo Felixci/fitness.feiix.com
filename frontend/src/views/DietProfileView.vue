@@ -166,7 +166,7 @@ onMounted(load)
         <section class="hero locked">
           <p class="hero-label">解锁进度</p>
           <p class="progress-num">
-            {{ progress.ai_days }}<span>/{{ progress.required_days }} 天</span>
+            {{ progress.ai_days }}<span> / {{ progress.required_days }} 天</span>
           </p>
           <div class="progress-bar">
             <div class="progress-fill" :style="{ width: progressPct + '%' }"></div>
@@ -180,29 +180,31 @@ onMounted(load)
           </div>
         </section>
 
-        <section class="card">
-          <p class="card-title">如何解锁</p>
-          <ol class="steps">
-            <li>在<router-link :to="{ name: 'diet-ai' }">AI 饮食面板</router-link>描述一餐（如“早餐两个鸡蛋、一杯豆浆”），确认并保存。</li>
-            <li>每个有 AI 记录的自然日计 1 天，不同日期累计满 {{ progress.required_days }} 天自动解锁。</li>
-            <li>解锁后可由 AI 结合这 {{ progress.required_days }} 天记录生成每日餐次基线，也可自行修改保存。</li>
-          </ol>
-          <p class="note">
-            为什么先记录满 {{ progress.required_days }} 天：规律记录饮食本身就是有效的自我监测行为，也能减少单天估算波动对画像的影响（见下方文献依据）。{{ progress.required_days }} 天是本应用设定的门槛，不是医学阈值。
-          </p>
-        </section>
+        <div class="locked-grid">
+          <section class="card">
+            <p class="card-title">如何解锁</p>
+            <ol class="steps">
+              <li>在<router-link :to="{ name: 'diet-ai' }">AI 饮食面板</router-link>描述一餐（如“早餐两个鸡蛋、一杯豆浆”），确认并保存。</li>
+              <li>每个有 AI 记录的自然日计 1 天，不同日期累计满 {{ progress.required_days }} 天自动解锁。</li>
+              <li>解锁后可由 AI 结合这 {{ progress.required_days }} 天记录生成每日餐次基线，也可自行修改保存。</li>
+            </ol>
+            <p class="note">
+              为什么先记录满 {{ progress.required_days }} 天：规律记录饮食本身就是有效的自我监测行为，也能减少单天估算波动对画像的影响（见文献依据）。{{ progress.required_days }} 天是本应用设定的门槛，不是医学阈值。
+            </p>
+          </section>
 
-        <section class="card">
-          <p class="card-title">文献依据</p>
-          <ol class="refs">
-            <li v-for="r in REFERENCES" :key="r.url" class="ref-item">
-              <a class="ref-link" :href="r.url" target="_blank" rel="noopener noreferrer">{{ r.title }} ↗</a>
-              <p class="ref-source">{{ r.source }}</p>
-              <p class="ref-note">{{ r.note }}</p>
-            </li>
-          </ol>
-          <p class="disclaimer">以上内容用于健康科普与产品设计参考，不构成医疗建议。</p>
-        </section>
+          <section class="card">
+            <p class="card-title">文献依据</p>
+            <ol class="refs">
+              <li v-for="r in REFERENCES" :key="r.url" class="ref-item">
+                <a class="ref-link" :href="r.url" target="_blank" rel="noopener noreferrer">{{ r.title }} ↗</a>
+                <p class="ref-source">{{ r.source }}</p>
+                <p class="ref-note">{{ r.note }}</p>
+              </li>
+            </ol>
+            <p class="disclaimer">以上内容用于健康科普与产品设计参考，不构成医疗建议。</p>
+          </section>
+        </div>
       </template>
 
       <!-- 已解锁 -->
@@ -299,6 +301,7 @@ onMounted(load)
   max-width: 640px;
   margin: 0 auto;
   padding: 24px 16px 48px;
+  font-family: inherit;
 }
 
 .page-header {
@@ -400,9 +403,41 @@ onMounted(load)
 }
 
 .hero-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
   gap: 10px;
   margin-top: 16px;
+}
+
+.hero-actions .primary-btn,
+.hero-actions .ghost-btn {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  margin-top: 0;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  font-size: 14px;
+  white-space: nowrap;
+  border-radius: 12px;
+}
+
+.hero-actions .primary-btn {
+  color: #fff;
+}
+
+.hero-actions .ghost-btn {
+  color: var(--text);
+  background: var(--bg-soft);
+  border: 1px solid var(--card-border);
+}
+
+.locked-grid {
+  display: flex;
+  flex-direction: column;
 }
 
 .card {
@@ -443,8 +478,7 @@ onMounted(load)
   line-height: 1.7;
 }
 
-.steps a,
-.hero-actions a {
+.steps a {
   color: var(--pink);
 }
 
@@ -693,6 +727,17 @@ onMounted(load)
 
   .card {
     padding: 24px;
+  }
+
+  .locked-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .locked-grid .card {
+    margin-bottom: 0;
   }
 
   .slot-row {

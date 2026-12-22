@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import http from '../api/http'
 
@@ -35,6 +35,7 @@ const error = ref('')
 const result = ref(null)
 const items = ref([])
 const savedInfo = ref(null)
+const savedCardEl = ref(null)
 
 const slotLabel = computed(() => SLOTS.find((s) => s.value === slot.value)?.label || '')
 const totalKcal = computed(() =>
@@ -113,11 +114,25 @@ async function saveMeal() {
     items.value = []
     text.value = ''
     hint.value = ''
+    // 结果区域收起后页面高度突然变小，iOS Safari 会停留在旧的滚动位置出现大片空白；
+    // 等 DOM 更新后把成功卡片滚动到可视区域，重置到有效滚动范围。
+    await nextTick()
+    if (savedCardEl.value && typeof savedCardEl.value.scrollIntoView === 'function') {
+      savedCardEl.value.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    } else {
+      window.scrollTo(0, 0)
+    }
   } catch (e) {
     error.value = e?.response?.data?.error || '保存失败，请重试'
   } finally {
     saving.value = false
   }
+}
+
+async function continueRecording() {
+  savedInfo.value = null
+  await nextTick()
+  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 function goBack() {
@@ -239,12 +254,12 @@ function goBack() {
       </div>
     </section>
 
-    <section v-if="savedInfo" class="card saved-card">
+    <section v-if="savedInfo" ref="savedCardEl" class="card saved-card">
       <p class="saved-title">已保存 {{ savedInfo.saved }} 条到{{ slotLabel }}</p>
       <p class="note">今日饮食已更新，可在饮食历史中查看或删除。</p>
       <div class="actions">
         <router-link class="primary-btn link-btn" :to="{ name: 'diet' }">查看饮食历史</router-link>
-        <button class="ghost-btn" type="button" @click="savedInfo = null">继续记录</button>
+        <button class="ghost-btn" type="button" @click="continueRecording">继续记录</button>
       </div>
     </section>
   </div>
