@@ -1,7 +1,7 @@
 {
   "name": "fitness-feiix-frontend",
   "private": true,
-  "version": "2.4.1",
+  "version": "2.5.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
