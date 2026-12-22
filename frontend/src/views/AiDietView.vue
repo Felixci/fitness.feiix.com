@@ -37,6 +37,14 @@ const items = ref([])
 const savedInfo = ref(null)
 const savedCardEl = ref(null)
 
+// 食物照片（E2）：前端压缩为最长边 768px 的 JPEG data URL，仅用于本次识别，不保存原图
+const MAX_IMAGE_SIDE = 768
+const photoInput = ref(null)
+const imageDataUrl = ref('')
+const imageName = ref('')
+const imageProcessing = ref(false)
+const imageError = ref('')
+
 const slotLabel = computed(() => SLOTS.find((s) => s.value === slot.value)?.label || '')
 const totalKcal = computed(() =>
   items.value.reduce((sum, it) => sum + (Number(it.kcal) || 0), 0)
@@ -54,22 +62,92 @@ function pickExample(ex) {
   error.value = ''
 }
 
+function pickPhoto() {
+  imageError.value = ''
+  photoInput.value?.click()
+}
+
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
+      reject(new Error('仅支持 JPG / PNG / WebP / GIF 图片'))
+      return
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      reject(new Error('图片太大，请选择 10MB 以内的照片'))
+      return
+    }
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(img.width, img.height))
+        const w = Math.max(1, Math.round(img.width * scale))
+        const h = Math.max(1, Math.round(img.height * scale))
+        const canvas = document.createElement('canvas')
+        canvas.width = w
+        canvas.height = h
+        const ctx = canvas.getContext('2d')
+        if (!ctx) throw new Error('canvas')
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(0, 0, w, h)
+        ctx.drawImage(img, 0, 0, w, h)
+        URL.revokeObjectURL(url)
+        resolve(canvas.toDataURL('image/jpeg', 0.75))
+      } catch {
+        URL.revokeObjectURL(url)
+        reject(new Error('图片处理失败，请换一张照片'))
+      }
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error('无法读取这张图片，请换一张'))
+    }
+    img.src = url
+  })
+}
+
+async function onPhotoChange(event) {
+  const file = event.target.files && event.target.files[0]
+  if (!file) return
+  imageError.value = ''
+  imageProcessing.value = true
+  try {
+    const dataUrl = await compressImage(file)
+    imageDataUrl.value = dataUrl
+    imageName.value = file.name || '食物照片'
+    error.value = ''
+  } catch (e) {
+    imageError.value = e?.message || '图片处理失败，请重试'
+    imageDataUrl.value = ''
+    imageName.value = ''
+  } finally {
+    imageProcessing.value = false
+    if (event.target) event.target.value = ''
+  }
+}
+
+function removePhoto() {
+  imageDataUrl.value = ''
+  imageName.value = ''
+  imageError.value = ''
+  if (photoInput.value) photoInput.value.value = ''
+}
+
 async function estimate() {
   error.value = ''
   savedInfo.value = null
   const desc = text.value.trim()
-  if (!desc) {
-    error.value = '请先描述你吃了什么'
+  if (!desc && !imageDataUrl.value) {
+    error.value = '请先描述你吃了什么或上传一张食物照片'
     return
   }
   loading.value = true
   result.value = null
   try {
-    const { data } = await http.post(
-      '/api/ai-meal.php',
-      { action: 'estimate', text: desc, hint: hint.value.trim() },
-      { timeout: 40000 }
-    )
+    const payload = { action: 'estimate', text: desc, hint: hint.value.trim() }
+    if (imageDataUrl.value) payload.image = imageDataUrl.value
+    const { data } = await http.post('/api/ai-meal.php', payload, { timeout: 45000 })
     result.value = data
     items.value = (data.items || []).map((it) => ({ ...it }))
   } catch (e) {
@@ -114,6 +192,7 @@ async function saveMeal() {
     items.value = []
     text.value = ''
     hint.value = ''
+    removePhoto()
     // 结果区域收起后页面高度突然变小，iOS Safari 会停留在旧的滚动位置出现大片空白；
     // 等 DOM 更新后把成功卡片滚动到可视区域，重置到有效滚动范围。
     await nextTick()
@@ -151,10 +230,10 @@ function goBack() {
       <h1>AI 记录饮食</h1>
     </header>
 
-    <p class="intro">用文字描述你吃了什么，AI 会估算食物、热量和蛋白质；结果可以逐项修改后再保存。当前仅记录今日饮食。</p>
+    <p class="intro">用文字描述或拍一张食物照片，AI 会估算食物、热量和蛋白质；结果可以逐项修改后再保存。当前仅记录今日饮食。</p>
 
     <section class="card">
-      <p class="card-title">描述这一餐</p>
+      <p class="card-title">描述或拍照这一餐</p>
       <textarea
         v-model="text"
         class="desc"
@@ -168,6 +247,36 @@ function goBack() {
         <button v-for="ex in EXAMPLES" :key="ex" class="example-chip" type="button" @click="pickExample(ex)">
           {{ ex }}
         </button>
+      </div>
+
+      <div class="photo-block">
+        <span class="field-label">食物照片（可选，可与文字一起使用）</span>
+        <input
+          ref="photoInput"
+          class="file-input"
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          @change="onPhotoChange"
+        />
+        <div v-if="!imageDataUrl" class="photo-empty">
+          <button class="photo-btn" type="button" :disabled="imageProcessing || loading" @click="pickPhoto">
+            {{ imageProcessing ? '正在处理图片…' : '拍照 / 选择照片' }}
+          </button>
+          <p class="photo-hint">支持 JPG / PNG / WebP / GIF，自动压缩到 768px；仅用于本次识别，不保存原图</p>
+        </div>
+        <div v-else class="photo-preview">
+          <img :src="imageDataUrl" alt="待识别食物照片" class="photo-img" />
+          <div class="photo-info">
+            <p class="photo-name">{{ imageName || '已选择照片' }}</p>
+            <div class="photo-actions">
+              <button class="photo-btn small" type="button" :disabled="loading || imageProcessing" @click="pickPhoto">
+                更换照片
+              </button>
+              <button class="photo-remove" type="button" :disabled="loading" @click="removePhoto">移除</button>
+            </div>
+          </div>
+        </div>
+        <p v-if="imageError" class="error photo-error">{{ imageError }}</p>
       </div>
 
       <label class="field full">
@@ -191,8 +300,13 @@ function goBack() {
       </div>
 
       <p v-if="error && !result" class="error">{{ error }}</p>
-      <button class="primary-btn" type="button" :disabled="loading || !text.trim()" @click="estimate">
-        {{ loading ? 'AI 正在估算…' : 'AI 估算' }}
+      <button
+        class="primary-btn"
+        type="button"
+        :disabled="loading || imageProcessing || (!text.trim() && !imageDataUrl)"
+        @click="estimate"
+      >
+        {{ loading ? 'AI 正在识别…' : 'AI 识别' }}
       </button>
       <p v-if="loading" class="note">识别需要几秒钟，请稍候，不要关闭页面。</p>
       <p class="note">
@@ -367,6 +481,120 @@ function goBack() {
 .example-chip:hover {
   color: var(--text);
   border-color: rgba(255, 255, 255, 0.2);
+}
+
+.photo-block {
+  margin-bottom: 14px;
+}
+
+.field-label {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+
+.file-input {
+  display: none;
+}
+
+.photo-empty {
+  border: 1px dashed var(--card-border);
+  border-radius: 12px;
+  padding: 14px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.photo-btn {
+  border: 1px solid var(--card-border);
+  background: var(--bg-soft);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.photo-btn:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.photo-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.photo-btn.small {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+.photo-hint {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.photo-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--bg-soft);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.photo-img {
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: block;
+  background: #000;
+}
+
+.photo-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.photo-name {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.photo-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.photo-remove {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 6px 4px;
+}
+
+.photo-remove:hover {
+  color: var(--danger);
+}
+
+.photo-error {
+  margin: 8px 0 0;
 }
 
 .field {
