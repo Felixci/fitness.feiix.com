@@ -257,6 +257,7 @@ function exerciseLabel(ex) {
   const tags = []
   tags.push(ex.is_compound ? '复合' : '专项')
   if (ex.is_bodyweight) tags.push('自重')
+  if (ex.custom) tags.push('自定义')
   return `${ex.name}（${tags.join('·')}）`
 }
 
@@ -387,22 +388,20 @@ onBeforeUnmount(clearPreview)
         </div>
 
         <template v-if="tab === 'strength'">
-          <div class="row">
-            <label class="field">
-              <span>肌群</span>
-              <select v-model="form.muscle_group">
-                <option v-for="(label, key) in muscleGroups" :key="key" :value="key">{{ label }}</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>动作</span>
-              <select v-model="form.exercise_key">
-                <option v-for="ex in currentList" :key="ex.key" :value="ex.key">
-                  {{ exerciseLabel(ex) }}{{ ex.custom ? ' · 自定义' : '' }}
-                </option>
-              </select>
-            </label>
-          </div>
+          <label class="field full">
+            <span>肌群</span>
+            <select v-model="form.muscle_group">
+              <option v-for="(label, key) in muscleGroups" :key="key" :value="key">{{ label }}</option>
+            </select>
+          </label>
+          <label class="field full">
+            <span>动作</span>
+            <select v-model="form.exercise_key">
+              <option v-for="ex in currentList" :key="ex.key" :value="ex.key">
+                {{ exerciseLabel(ex) }}
+              </option>
+            </select>
+          </label>
 
           <div class="row">
             <label class="field">

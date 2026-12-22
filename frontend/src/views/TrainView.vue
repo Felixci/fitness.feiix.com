@@ -456,13 +456,16 @@ onMounted(loadMonth)
 
 .h-main {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   padding-right: 44px;
 }
 
 .h-type {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 11px;
+  line-height: 1.5;
   padding: 2px 7px;
   border-radius: 6px;
   background: var(--card-border);
@@ -482,8 +485,10 @@ onMounted(loadMonth)
 }
 
 .h-title {
+  min-width: 0;
   font-size: 14px;
   font-weight: 500;
+  line-height: 1.45;
 }
 
 .h-meta {
