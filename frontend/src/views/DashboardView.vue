@@ -188,14 +188,6 @@ const balanceLabel = computed(
       surplus: '过剩',
     }[nutrition.value?.balance_status] || '')
 )
-const intakeSourceLabel = computed(
-  () =>
-    ({
-      recorded: '已记录',
-      estimated: '按画像估算',
-    }[nutrition.value?.intake_source] || '')
-)
-
 function fmt(value, suffix = '') {
   return value === null || value === undefined ? '—' : value + suffix
 }
@@ -493,10 +485,6 @@ onUnmounted(() => {
                 <template v-else-if="nutrition.balance_kcal !== null">
                   <p class="info-value">
                     {{ balanceLabel }} · 摄入 {{ nutrition.intake_kcal }} / 消耗 {{ energy?.total_kcal ?? metrics?.tdee_kcal }} kcal
-                  </p>
-                  <p class="info-sub">来源：{{ intakeSourceLabel }}</p>
-                  <p v-if="energy && energy.base_kcal !== null" class="info-sub">
-                    今日消耗 = 基础 {{ energy.base_kcal }} + 运动 {{ energy.exercise_kcal }} kcal
                   </p>
                 </template>
                 <p v-else class="info-value">—</p>
@@ -1014,12 +1002,6 @@ onUnmounted(() => {
 }
 
 .info-value .sub {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.info-sub {
-  margin: 4px 0 0;
   font-size: 12px;
   color: var(--muted);
 }
