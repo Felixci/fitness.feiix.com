@@ -256,7 +256,7 @@ function goBack() {
       </div>
 
       <div class="form-group">
-        <span class="group-label">食物照片（可选，可与文字一起使用）</span>
+        <span class="group-label">食物照片（可选）</span>
         <input
           ref="photoInput"
           class="file-input"
@@ -265,12 +265,8 @@ function goBack() {
           @change="onPhotoChange"
         />
         <div v-if="!imageDataUrl" class="photo-empty">
-          <div class="photo-empty-text">
-            <p class="photo-empty-title">拍一张食物照片，或只用文字描述</p>
-            <p class="photo-hint">支持 JPG / PNG / WebP / GIF，自动压缩到 768px；仅用于本次识别，不保存原图</p>
-          </div>
           <button class="photo-btn" type="button" :disabled="imageProcessing || loading" @click="pickPhoto">
-            {{ imageProcessing ? '处理中…' : '拍照 / 选图' }}
+            {{ imageProcessing ? '正在处理图片…' : '拍照 / 选择照片' }}
           </button>
         </div>
         <div v-else class="photo-preview">
@@ -540,23 +536,12 @@ function goBack() {
 .photo-empty {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
+  min-height: 56px;
   border: 1px dashed var(--card-border);
   border-radius: 12px;
-  padding: 12px 14px;
+  padding: 8px 12px;
   background: rgba(255, 255, 255, 0.015);
-}
-
-.photo-empty-text {
-  min-width: 0;
-}
-
-.photo-empty-title {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text);
-  line-height: 1.5;
 }
 
 .photo-btn {
@@ -565,9 +550,10 @@ function goBack() {
   background: var(--bg-soft);
   color: var(--text);
   border-radius: 10px;
-  padding: 9px 12px;
+  padding: 10px 18px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.2;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -584,13 +570,6 @@ function goBack() {
 .photo-btn.small {
   padding: 7px 12px;
   font-size: 13px;
-}
-
-.photo-hint {
-  margin: 4px 0 0;
-  font-size: 11px;
-  line-height: 1.55;
-  color: var(--muted);
 }
 
 .photo-preview {
