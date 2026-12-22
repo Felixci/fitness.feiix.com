@@ -452,15 +452,12 @@ onMounted(async () => {
 }
 
 .field input {
-  background-color: var(--bg-soft);
+  background: var(--bg-soft);
   border: 1px solid var(--card-border);
   border-radius: 10px;
-  padding: 0 12px;
-  height: 46px;
-  box-sizing: border-box;
+  padding: 11px 12px;
   color: var(--text);
   font-size: 16px;
-  line-height: 1.2;
   outline: none;
   width: 100%;
   min-width: 0;
