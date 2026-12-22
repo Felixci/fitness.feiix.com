@@ -234,23 +234,29 @@ function goBack() {
 
     <section class="card">
       <p class="card-title">描述或拍照这一餐</p>
-      <textarea
-        v-model="text"
-        class="desc"
-        rows="3"
-        maxlength="200"
-        placeholder="例如：一碗米饭、番茄炒蛋、半份红烧肉，少油"
-      ></textarea>
-      <p class="char-count">{{ text.length }}/200</p>
 
-      <div class="examples">
-        <button v-for="ex in EXAMPLES" :key="ex" class="example-chip" type="button" @click="pickExample(ex)">
-          {{ ex }}
-        </button>
+      <div class="form-group">
+        <div class="group-head">
+          <span class="group-label">文字描述（可选）</span>
+          <span class="char-count">{{ text.length }}/200</span>
+        </div>
+        <textarea
+          v-model="text"
+          class="desc"
+          rows="3"
+          maxlength="200"
+          placeholder="例如：一碗米饭、番茄炒蛋、半份红烧肉，少油"
+        ></textarea>
+        <div class="examples-scroll">
+          <span class="examples-label">示例</span>
+          <button v-for="ex in EXAMPLES" :key="ex" class="example-chip" type="button" @click="pickExample(ex)">
+            {{ ex }}
+          </button>
+        </div>
       </div>
 
-      <div class="photo-block">
-        <span class="field-label">食物照片（可选，可与文字一起使用）</span>
+      <div class="form-group">
+        <span class="group-label">食物照片（可选，可与文字一起使用）</span>
         <input
           ref="photoInput"
           class="file-input"
@@ -259,10 +265,13 @@ function goBack() {
           @change="onPhotoChange"
         />
         <div v-if="!imageDataUrl" class="photo-empty">
+          <div class="photo-empty-text">
+            <p class="photo-empty-title">拍一张食物照片，或只用文字描述</p>
+            <p class="photo-hint">支持 JPG / PNG / WebP / GIF，自动压缩到 768px；仅用于本次识别，不保存原图</p>
+          </div>
           <button class="photo-btn" type="button" :disabled="imageProcessing || loading" @click="pickPhoto">
-            {{ imageProcessing ? '正在处理图片…' : '拍照 / 选择照片' }}
+            {{ imageProcessing ? '处理中…' : '拍照 / 选图' }}
           </button>
-          <p class="photo-hint">支持 JPG / PNG / WebP / GIF，自动压缩到 768px；仅用于本次识别，不保存原图</p>
         </div>
         <div v-else class="photo-preview">
           <img :src="imageDataUrl" alt="待识别食物照片" class="photo-img" />
@@ -279,29 +288,30 @@ function goBack() {
         <p v-if="imageError" class="error photo-error">{{ imageError }}</p>
       </div>
 
-      <label class="field full">
-        <span>补充说明（可选，最多 80 字）</span>
-        <input v-model="hint" type="text" maxlength="80" placeholder="如：半碗饭、少油、外卖" />
-      </label>
-
-      <div class="field full">
-        <span>餐次</span>
-        <div class="slot-chips">
-          <button
-            v-for="s in SLOTS"
-            :key="s.value"
-            type="button"
-            :class="['chip', { active: slot === s.value }]"
-            @click="slot = s.value"
-          >
-            {{ s.label }}
-          </button>
+      <div class="form-group">
+        <label class="field">
+          <span>补充说明（可选，最多 80 字）</span>
+          <input v-model="hint" type="text" maxlength="80" placeholder="如：半碗饭、少油、外卖" />
+        </label>
+        <div class="field slot-field">
+          <span>餐次</span>
+          <div class="slot-chips">
+            <button
+              v-for="s in SLOTS"
+              :key="s.value"
+              type="button"
+              :class="['chip', { active: slot === s.value }]"
+              @click="slot = s.value"
+            >
+              {{ s.label }}
+            </button>
+          </div>
         </div>
       </div>
 
       <p v-if="error && !result" class="error">{{ error }}</p>
       <button
-        class="primary-btn"
+        class="primary-btn submit-ai"
         type="button"
         :disabled="loading || imageProcessing || (!text.trim() && !imageDataUrl)"
         @click="estimate"
@@ -452,21 +462,61 @@ function goBack() {
   border-color: var(--pink);
 }
 
+.form-group + .form-group {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+
+.group-label {
+  display: block;
+  margin: 0 0 7px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.group-head .group-label {
+  margin: 0;
+}
+
 .char-count {
-  margin: 4px 0 0;
-  text-align: right;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.examples-scroll {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  overflow-x: auto;
+  white-space: nowrap;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.examples-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.examples-label {
+  flex-shrink: 0;
   font-size: 11px;
   color: var(--muted);
 }
 
-.examples {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 10px 0 16px;
-}
-
 .example-chip {
+  flex: 0 0 auto;
   background: var(--bg-soft);
   border: 1px solid var(--card-border);
   border-radius: 999px;
@@ -475,7 +525,7 @@ function goBack() {
   font-size: 12px;
   padding: 5px 10px;
   cursor: pointer;
-  text-align: left;
+  white-space: nowrap;
 }
 
 .example-chip:hover {
@@ -483,38 +533,43 @@ function goBack() {
   border-color: rgba(255, 255, 255, 0.2);
 }
 
-.photo-block {
-  margin-bottom: 14px;
-}
-
-.field-label {
-  display: block;
-  font-size: 12px;
-  color: var(--muted);
-  margin-bottom: 7px;
-}
-
 .file-input {
   display: none;
 }
 
 .photo-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   border: 1px dashed var(--card-border);
   border-radius: 12px;
-  padding: 14px;
-  text-align: center;
+  padding: 12px 14px;
   background: rgba(255, 255, 255, 0.015);
 }
 
+.photo-empty-text {
+  min-width: 0;
+}
+
+.photo-empty-title {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.5;
+}
+
 .photo-btn {
+  flex-shrink: 0;
   border: 1px solid var(--card-border);
   background: var(--bg-soft);
   color: var(--text);
   border-radius: 10px;
-  padding: 10px 16px;
+  padding: 9px 12px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .photo-btn:hover {
@@ -532,9 +587,9 @@ function goBack() {
 }
 
 .photo-hint {
-  margin: 8px 0 0;
+  margin: 4px 0 0;
   font-size: 11px;
-  line-height: 1.6;
+  line-height: 1.55;
   color: var(--muted);
 }
 
@@ -604,8 +659,12 @@ function goBack() {
   min-width: 0;
 }
 
-.field.full {
-  margin-bottom: 14px;
+.slot-field {
+  margin-top: 12px;
+}
+
+.submit-ai {
+  margin-top: 16px;
 }
 
 .field > span {
