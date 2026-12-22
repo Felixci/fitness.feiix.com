@@ -32,7 +32,8 @@ async function request(method, url, body, config = {}) {
   }
 
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  const timeoutMs = Number(config.timeout) > 0 ? Number(config.timeout) : TIMEOUT_MS
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   init.signal = controller.signal
 
   let res

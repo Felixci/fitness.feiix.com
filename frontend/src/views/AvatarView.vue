@@ -372,7 +372,10 @@ onBeforeUnmount(clearPreview)
   <div class="avatar-page">
     <header class="page-header">
       <button class="back" type="button" @click="router.push({ name: 'dashboard' })">← 返回</button>
-      <router-link class="body-link" :to="{ name: 'body' }">身体数据 →</router-link>
+      <div class="header-links">
+        <router-link class="body-link" :to="{ name: 'body' }">身体数据 →</router-link>
+        <router-link class="body-link" :to="{ name: 'diet-ai' }">AI 饮食 →</router-link>
+      </div>
     </header>
 
     <p v-if="loading" class="hint">加载中…</p>
@@ -596,11 +599,18 @@ onBeforeUnmount(clearPreview)
   color: var(--text);
 }
 
+.header-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .body-link {
   color: var(--pink);
   font-size: 13px;
   text-decoration: none;
-  padding: 6px 12px;
+  padding: 6px 10px;
   border: 1px solid var(--card-border);
   border-radius: 10px;
   background: var(--card);
